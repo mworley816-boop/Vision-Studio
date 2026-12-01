@@ -1,0 +1,4 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {prepareGrokLiteRequests as prepare} from '../lib/cloud/grok-lite-request-plan.mjs';
+const scene={duration:31,description:'A character walks through a garden',referenceAssetId:'saved-image'};
+test('manifest splits clips and retains image references',()=>{const r=prepare({kind:'music',scenes:[scene]});assert.equal(r.status,'request_manifest_preview_only');assert.deepEqual(r.requests.map(x=>x.durationSeconds),[15,15,1]);assert.ok(r.requests.every(x=>x.referenceAssetId==='saved-image'));assert.equal(r.providerCalled,false);assert.equal(r.requiresJobQuote,true)});
+test('missing images and over-budget plans block',()=>{assert.equal(prepare({kind:'music',scenes:[{...scene,referenceAssetId:''}]}).status,'blocked');assert.equal(prepare({kind:'music',scenes:[{...scene,duration:420}]}).status,'blocked')});
