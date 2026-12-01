@@ -1,0 +1,6 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {inspectRunwayWorkerJob as inspect} from '../lib/cloud/runway-worker-gate.mjs';
+const now=Date.parse('2026-12-01T00:00:00Z'),id='11111111-1111-4111-8111-111111111111',key='test-key-001';
+const input={now,job:{status:'running',worker_id:'worker-001',lease_expires_at:new Date(now+60000).toISOString(),provider:'runway',attempts:1,production_id:id,max_charge_cents:100,idempotency_key:key},quote:{productionId:id,kind:'music',provider:'runway',model:'grok_imagine_1_5_lite',priceCents:100,quoteId:'quote-001',expiresAt:new Date(now+60000).toISOString()},review:{approved:true,productionId:id,quoteId:'quote-001',idempotencyKey:key}};
+test('unverified provider contract blocks valid reservation',()=>assert.match(inspect(input).reason,/guarantees/));
+test('expired lease and duplicate attempt block',()=>{for(const job of [{...input.job,attempts:2},{...input.job,lease_expires_at:new Date(now).toISOString()}])assert.match(inspect({...input,job}).reason,/lease/);});
+test('even verified flags cannot enable submission',()=>assert.equal(inspect({...input,contract:{verifiedIdempotency:true,verifiedMaximumCharge:true}}).generationEnabled,false));
