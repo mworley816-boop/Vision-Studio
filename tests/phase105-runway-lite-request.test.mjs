@@ -1,0 +1,5 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {buildRunwayLiteRequest as build} from '../lib/cloud/runway-lite-request.mjs';
+const clip={resolution:'480p',durationSeconds:15,prompt:'A garden scene'};
+const uri='https://example.invalid/private/image?token=test';
+test('formats first frame, duration and auto resolution',()=>{const r=build(clip,uri);assert.equal(r.body.model,'grok_imagine_1_5_lite');assert.equal(r.body.ratio,'auto_480p');assert.deepEqual(r.body.promptImage,[{uri,position:'first'}]);assert.equal(r.body.duration,15);assert.equal(r.generationEnabled,false);assert.equal(build({...clip,resolution:'720p'},uri).body.ratio,'auto_720p');});
+test('rejects unsupported settings and unsafe URL forms',()=>{for(const c of [{...clip,durationSeconds:16},{...clip,resolution:'1080p'},{...clip,prompt:'x'.repeat(1001)}])assert.throws(()=>build(c,uri));for(const u of ['http://example.invalid/a','https://user:pass@example.invalid/a','file:///tmp/a'])assert.throws(()=>build(clip,u));});
