@@ -71,8 +71,8 @@ export default function CloudWorkspace(){const estimateVersion=useRef(0);const [
  const plan=await response.json();
  if(version!==estimateVersion.current)return;
  if(!response.ok||plan.status!=='request_manifest_preview_only')throw Error('Plan blocked. Check saved approvals, revisions, starting images and reference budget.');
- if(plan.generationEnabled!==false||plan.providerCalled!==false||plan.jobCreated!==false||plan.paymentAuthorized!==false||plan.requiresJobQuote!==true||plan.assetMetadataChecked!==true||plan.projectRevision!==bibleRevision||plan.productionRevision!==storyRevision||!Array.isArray(plan.requests)||!Number.isSafeInteger(plan.budget?.estimatedCents))throw Error('Plan response could not be verified');
- setLitePlan(plan.requests.length+' clips prepared · USD '+(plan.budget.estimatedCents/100).toFixed(2)+' reference estimate. Image registrations checked; storage bytes and spending ledger not verified. No job or payment created.');
+ if(plan.generationEnabled!==false||plan.providerCalled!==false||plan.jobCreated!==false||plan.paymentAuthorized!==false||plan.requiresJobQuote!==true||plan.assetMetadataChecked!==true||plan.storageBytesVerified!==true||plan.projectRevision!==bibleRevision||plan.productionRevision!==storyRevision||!Array.isArray(plan.requests)||!Number.isSafeInteger(plan.budget?.estimatedCents))throw Error('Plan response could not be verified');
+ setLitePlan(plan.requests.length+' clips prepared · USD '+(plan.budget.estimatedCents/100).toFixed(2)+' reference estimate. Private image access and file signatures checked; spending ledger not verified. No job or payment created.');
  }catch(e){if(version===estimateVersion.current)setLitePlan(e instanceof Error?e.message:'Plan unavailable');}finally{setLiteBusy(false);}
  }
  async function add(e:React.FormEvent){e.preventDefault();setBusy(true);try{await createCloudProject(browserClient(),{title,kind});setTitle('');await refresh();setMessage('Project saved privately')}catch(e){setMessage(e instanceof Error?e.message:'Error')}finally{setBusy(false)}}
