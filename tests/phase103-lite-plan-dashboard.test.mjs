@@ -1,0 +1,3 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';
+const source=readFileSync(new URL('../app/cloud/page.tsx',import.meta.url),'utf8');
+test('dashboard exposes authenticated preparation and rejects stale or unsafe responses',()=>{const section=source.split('async function prepareLitePlan')[1].split('async function add(')[0];assert.ok(section.includes("fetch('/api/grok-lite-plan'"));assert.ok(section.includes('version!==estimateVersion.current'));for(const key of ['generationEnabled','providerCalled','jobCreated','paymentAuthorized'])assert.ok(section.includes('plan.'+key+'!==false'));assert.ok(source.includes('Prepare saved clips · No charge'));assert.ok(source.includes("setLitePlan('')"));});
