@@ -1,0 +1,3 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';
+const sql=readFileSync(new URL('../supabase/phase107-reservation-hardening.sql',import.meta.url),'utf8');
+test('reservation patch retains parent lock, fixed caps, and unsettled charges',()=>{for(const clause of ['for update',"when 'music' then 500 when 'episode' then 2000",'actual_charge_cents is not null','greatest(max_charge_cents,coalesce(actual_charge_cents,0))','v_used+p_max_cents>v_budget','p_max_cents not between 1 and 2000','security invoker','from public,anon,authenticated','to service_role'])assert.ok(sql.includes(clause),clause);});
