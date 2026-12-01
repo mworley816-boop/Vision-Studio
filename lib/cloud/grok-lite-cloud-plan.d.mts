@@ -1,0 +1,1 @@
+export function prepareCloudGrokLitePlan(client: unknown,input:{projectId:string;productionId:string;projectRevision:number;productionRevision:number;resolution:string;retries:number;extrasCents:number}):Promise<unknown>;
