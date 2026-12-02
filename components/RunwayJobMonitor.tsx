@@ -1,0 +1,54 @@
+"use client";
+import {useCallback,useEffect,useState} from 'react';
+import {describeRunwayJobStatus} from '../lib/cloud/runway-job-display.mjs';
+
+type Job={id:string;provider:'runway';status:string;maxChargeCents:number|null;actualChargeCents:number|null;updatedAt:string|null};
+type TaskResult={jobId:string;taskCheck:string;ledgerStatus:string;providerStatusChecked:boolean;manualReconciliationRequired?:boolean;generationEnabled:false;paymentAuthorized:false};
+
+function money(cents:number|null){return cents===null?'—':'$'+(cents/100).toFixed(2);}
+export function RunwayJobMonitor({productionId}:{productionId:string}){
+ const [jobs,setJobs]=useState<Job[]>([]);
+ const [checks,setChecks]=useState<Record<string,TaskResult>>({});
+ const [busy,setBusy]=useState(false);
+ const [checking,setChecking]=useState<string|null>(null);
+ const [error,setError]=useState('');
+ const loadJobs=useCallback(async()=>{
+  setBusy(true);setError('');
+  try{
+   const response=await fetch('/api/runway-production-jobs?productionId='+encodeURIComponent(productionId),{method:'GET',credentials:'same-origin',cache:'no-store'});
+   if(!response.ok)throw new Error('Production job history unavailable');
+   const data=await response.json();
+   if(data.generationEnabled!==false||data.providerCalled!==false||data.paymentAuthorized!==false||data.productionId!==productionId||!Array.isArray(data.jobs))throw new Error('Unexpected job history response');
+   const safe=data.jobs.filter((job:any)=>job&&typeof job.id==='string'&&job.provider==='runway'&&typeof job.status==='string').map((job:any)=>({id:job.id,provider:'runway' as const,status:job.status,maxChargeCents:Number.isSafeInteger(job.maxChargeCents)?job.maxChargeCents:null,actualChargeCents:Number.isSafeInteger(job.actualChargeCents)?job.actualChargeCents:null,updatedAt:typeof job.updatedAt==='string'?job.updatedAt:null}));
+   setJobs(safe);setChecks({});
+  }catch(e){setError(e instanceof Error?e.message:'Job history unavailable');}
+  finally{setBusy(false);}
+ },[productionId]);
+ useEffect(()=>{void loadJobs()},[loadJobs]);
+ async function checkTask(jobId:string){
+  if(checking)return;
+  setChecking(jobId);setError('');
+  try{
+   const response=await fetch('/api/runway-task-status?jobId='+encodeURIComponent(jobId),{method:'GET',credentials:'same-origin',cache:'no-store'});
+   const data=await response.json();
+   if(!response.ok)throw new Error(typeof data.error==='string'?data.error:'Runway task status unavailable');
+   if(data.jobId!==jobId||data.generationEnabled!==false||data.paymentAuthorized!==false||typeof data.taskCheck!=='string'||typeof data.providerStatusChecked!=='boolean')throw new Error('Unexpected task status response');
+   setChecks(previous=>({...previous,[jobId]:data as TaskResult}));
+  }catch(e){setError(e instanceof Error?e.message:'Runway task status unavailable');}
+  finally{setChecking(null);}
+ }
+ return <section className="runway-job-monitor" aria-label="Runway job monitor">
+  <div className="runway-job-monitor-head"><div><h3>Runway job monitor</h3><p className="muted">Read-only ledger history. Provider status is checked only when you press Check status.</p></div><button type="button" className="smallAction" disabled={busy} onClick={()=>void loadJobs()}>{busy?'Refreshing…':'Refresh jobs'}</button></div>
+  {error&&<p role="alert" className="cloud-notice">{error}</p>}
+  {!busy&&jobs.length===0&&!error&&<p className="muted">No Runway jobs are recorded for this production.</p>}
+  {jobs.map(job=>{
+   const result=checks[job.id];
+   const label=describeRunwayJobStatus({ledgerStatus:job.status,taskCheck:result?.taskCheck,manualReconciliationRequired:result?.manualReconciliationRequired});
+   return <article className="runway-job-row" key={job.id}>
+    <div className="runway-job-copy"><strong>{label}</strong><small>Ledger: {job.status} · Maximum reservation: {money(job.maxChargeCents)} · Actual charge: {money(job.actualChargeCents)}</small>{job.updatedAt&&<small>Updated {new Date(job.updatedAt).toLocaleString()}</small>}{result&&<small>{result.providerStatusChecked?'Provider status checked on request':'Ledger-only status · no provider request made'}</small>}</div>
+    <button type="button" className="smallAction" disabled={checking!==null} onClick={()=>void checkTask(job.id)}>{checking===job.id?'Checking…':'Check status'}</button>
+   </article>
+  })}
+  <p className="muted">No task is created, retried, cancelled, or billed by this monitor. Output URLs are never displayed.</p>
+ </section>;
+}
