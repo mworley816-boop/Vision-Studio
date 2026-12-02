@@ -2,8 +2,8 @@ import {NextResponse} from 'next/server';
 import {getCloudflareContext} from '@opennextjs/cloudflare';
 import {cookies} from 'next/headers';
 import {createServerClient} from '@supabase/ssr';
-import {requireStudioOwner} from '../../../../lib/cloud/owner-access.mjs';
-import {inspectRunwayTask} from '../../../../lib/cloud/runway-task-monitor.mjs';
+import {requireStudioOwner} from '../../../lib/cloud/owner-access.mjs';
+import {inspectRunwayTask} from '../../../lib/cloud/runway-task-monitor.mjs';
 
 export const dynamic='force-dynamic';
 const headers={'Cache-Control':'private, no-store'};
@@ -19,16 +19,23 @@ export async function GET(request:Request){
   jobId=parsed.searchParams.get('jobId');
   if(!jobId||!UUID.test(jobId))throw Error();
  }catch{return NextResponse.json({error:'A valid jobId is required'},{status:400,headers});}
+ let client:any;
+ let ownerId:string;
  try{
   const jar=await cookies();
-  const client=createServerClient(url,key,{cookies:{getAll(){return jar.getAll()},setAll(){/* Read-only status endpoint. */}}});
-  const ownerId=await requireStudioOwner(client);
-  const {data:job,error}=await client.from('studio_paid_jobs')
+  client=createServerClient(url,key,{cookies:{getAll(){return jar.getAll()},setAll(){/* Read-only status endpoint. */}}});
+  ownerId=await requireStudioOwner(client);
+ }catch{return NextResponse.json({error:'Studio owner authentication required'},{status:403,headers});}
+ let job:any;
+ try{
+  const result=await client.from('studio_paid_jobs')
    .select('id,owner_id,provider,provider_request_id,submission_started_at,status')
    .eq('id',jobId).eq('owner_id',ownerId).maybeSingle();
-  if(error)return NextResponse.json({error:'Job status unavailable'},{status:503,headers});
-  if(!job)return NextResponse.json({error:'Job not found'},{status:404,headers});
-  if(job.provider!=='runway')return NextResponse.json({error:'This job does not use Runway'},{status:409,headers});
+  if(result.error)return NextResponse.json({error:'Job status unavailable'},{status:503,headers});
+  job=result.data;
+ }catch{return NextResponse.json({error:'Job status unavailable'},{status:503,headers});}
+ if(!job)return NextResponse.json({error:'Job not found'},{status:404,headers});
+ if(job.provider!=='runway')return NextResponse.json({error:'This job does not use Runway'},{status:409,headers});
   const base={jobId:job.id,ledgerStatus:job.status,generationEnabled:false,jobCreated:true,paymentAuthorized:false};
   if(job.status==='completed'||job.status==='failed'){
    return NextResponse.json({...base,taskCheck:'ledger_settled',providerStatusChecked:false},{headers});
@@ -49,7 +56,7 @@ export async function GET(request:Request){
   }catch{/* Local Next.js may not have Worker bindings. */}
   const secret=typeof runtimeSecret==='string'?runtimeSecret:process.env.RUNWAYML_API_SECRET;
   const result=await inspectRunwayTask(job.provider_request_id,{env:{RUNWAYML_API_SECRET:secret}});
-  return NextResponse.json({...base,...result,taskCheck:result.status,providerStatusChecked:result.providerCalled===true},{headers});
+  return NextResponse.json({...result,...base,taskCheck:result.status,providerStatusChecked:result.providerCalled===true},{headers});
  }catch{
   return NextResponse.json({error:'Studio owner authentication required'},{status:403,headers});
  }
