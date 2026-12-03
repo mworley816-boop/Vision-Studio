@@ -25,3 +25,9 @@ test('recognizes within-reservation, pending, and empty ledger states',()=>{
  assert.equal(inspectRunwayChargeLedger({maxChargeCents:500,actualChargeCents:null}).status,'reservation_only');
  assert.equal(inspectRunwayChargeLedger({maxChargeCents:null,actualChargeCents:null}).status,'no_charge_data');
 });
+
+test('propagates malformed database amount markers into a visible anomaly',()=>{
+ const result=inspectRunwayChargeLedger({maxChargeCents:500,actualChargeCents:null,invalidAmount:true});
+ assert.equal(result.status,'invalid_amount');
+ assert.equal(result.anomaly,true);
+});
