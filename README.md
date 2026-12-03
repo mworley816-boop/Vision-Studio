@@ -1,3 +1,30 @@
+# Current project status — December 3, 2026
+
+> This section is the authoritative snapshot of the deployed cloud workspace. The phase-by-phase notes below are historical implementation notes and may describe earlier prototype limitations.
+
+## What is currently implemented
+
+- Owner-authenticated Supabase cloud workspace with separate music-video and animated-series projects.
+- Private project media uploads and temporary asset access, plus saved Visual Bible and storyboard revisions.
+- Saved-storyboard verification, no-charge reference estimates, model comparisons, and planning/preflight review.
+- Cloud Workspace Runway job history and owner-requested task-status checks.
+- Read-only charge-ledger integrity warnings for invalid amounts, missing reservations, and actual charges above a recorded reservation.
+- GitHub Actions validation for automated tests, source checks, Next.js build, dashboard browser tests, and offline preview.
+
+## Budget and generation safety
+
+- Music-video variable-spend hard cap: **$5.00**.
+- Seven-minute episode variable-spend hard cap: **$20.00**.
+- Reference estimates are planning aids, not live provider quotes or guarantees of model compatibility.
+- Paid generation remains disabled. No provider job should be submitted until provider credentials, a trustworthy model-specific quote, currency, quote expiry, and the required approval are verified.
+- The Runway monitor is read-only by default. It does not create, retry, cancel, or bill jobs. Provider status checks occur only after an owner explicitly presses **Check status**.
+- Charge-integrity warnings identify records for manual review; they do not alter ledger values, issue refunds, or initiate reconciliation writes.
+- Do not enable automatic generation, automatic publishing, or payment authorization as part of routine maintenance.
+
+## Current operational boundary
+
+The deployed application supports cloud project planning, asset management, saved creative documents, budget estimation, preflight review, and limited read-only job monitoring. It is **not yet an end-to-end AI video-generation and export service**. Verified provider pricing/credentials and a fully authorized generation workflow remain prerequisites before paid production can be enabled.
+
 # Vision Studio — private prototype (Phase 1)
 
 A chic, modern, local-first **planning prototype** for one owner's music-video and animated-series projects.
