@@ -3,10 +3,10 @@ import {useCallback,useEffect,useState} from 'react';
 import {describeRunwayJobStatus} from '../lib/cloud/runway-job-display.mjs';
 import {inspectRunwayChargeLedger} from '../lib/cloud/runway-charge-ledger.mjs';
 
-type Job={id:string;provider:'runway';status:string;maxChargeCents:number|null;actualChargeCents:number|null;updatedAt:string|null};
+type Job={id:string;provider:'runway';status:string;maxChargeCents:number|null;actualChargeCents:number|null;maxChargeCentsInvalid:boolean;actualChargeCentsInvalid:boolean;updatedAt:string|null};
 type TaskResult={jobId:string;taskCheck:string;ledgerStatus:string;providerStatusChecked:boolean;manualReconciliationRequired?:boolean;generationEnabled:false;paymentAuthorized:false};
 
-function money(cents:number|null){return cents===null?'—':'$'+(cents/100).toFixed(2);}
+function money(cents:number|null,invalid:boolean){return invalid?'Invalid amount':cents===null?'—':'$'+(cents/100).toFixed(2);}
 export function RunwayJobMonitor({productionId}:{productionId:string}){
  const [jobs,setJobs]=useState<Job[]>([]);
  const [checks,setChecks]=useState<Record<string,TaskResult>>({});
@@ -20,7 +20,14 @@ export function RunwayJobMonitor({productionId}:{productionId:string}){
    if(!response.ok)throw new Error('Production job history unavailable');
    const data=await response.json();
    if(data.generationEnabled!==false||data.providerCalled!==false||data.paymentAuthorized!==false||data.productionId!==productionId||!Array.isArray(data.jobs))throw new Error('Unexpected job history response');
-   const safe=data.jobs.filter((job:any)=>job&&typeof job.id==='string'&&job.provider==='runway'&&typeof job.status==='string').map((job:any)=>({id:job.id,provider:'runway' as const,status:job.status,maxChargeCents:Number.isSafeInteger(job.maxChargeCents)?job.maxChargeCents:null,actualChargeCents:Number.isSafeInteger(job.actualChargeCents)?job.actualChargeCents:null,updatedAt:typeof job.updatedAt==='string'?job.updatedAt:null}));
+   const safe=data.jobs.filter((job:any)=>job&&typeof job.id==='string'&&job.provider==='runway'&&typeof job.status==='string').map((job:any)=>({
+    id:job.id,provider:'runway' as const,status:job.status,
+    maxChargeCents:Number.isSafeInteger(job.maxChargeCents)&&job.maxChargeCents>=0?job.maxChargeCents:null,
+    actualChargeCents:Number.isSafeInteger(job.actualChargeCents)&&job.actualChargeCents>=0?job.actualChargeCents:null,
+    maxChargeCentsInvalid:job.maxChargeCentsInvalid===true||(job.maxChargeCents!==null&&job.maxChargeCents!==undefined&&(!Number.isSafeInteger(job.maxChargeCents)||job.maxChargeCents<0)),
+    actualChargeCentsInvalid:job.actualChargeCentsInvalid===true||(job.actualChargeCents!==null&&job.actualChargeCents!==undefined&&(!Number.isSafeInteger(job.actualChargeCents)||job.actualChargeCents<0)),
+    updatedAt:typeof job.updatedAt==='string'?job.updatedAt:null
+   }));
    setJobs(safe);setChecks({});
   }catch(e){setError(e instanceof Error?e.message:'Job history unavailable');}
   finally{setBusy(false);}
@@ -45,9 +52,9 @@ export function RunwayJobMonitor({productionId}:{productionId:string}){
   {jobs.map(job=>{
    const result=checks[job.id];
    const label=describeRunwayJobStatus({ledgerStatus:job.status,taskCheck:result?.taskCheck,manualReconciliationRequired:result?.manualReconciliationRequired});
-   const charge=inspectRunwayChargeLedger({maxChargeCents:job.maxChargeCents,actualChargeCents:job.actualChargeCents});
+   const charge=inspectRunwayChargeLedger({maxChargeCents:job.maxChargeCents,actualChargeCents:job.actualChargeCents,invalidAmount:job.maxChargeCentsInvalid||job.actualChargeCentsInvalid});
    return <article className="runway-job-row" key={job.id}>
-    <div className="runway-job-copy"><strong>{label}</strong><small>Ledger: {job.status} · Maximum reservation: {money(job.maxChargeCents)} · Actual charge: {money(job.actualChargeCents)}</small><small role={charge.anomaly?'alert':'status'}>{charge.message}</small>{job.updatedAt&&<small>Updated {new Date(job.updatedAt).toLocaleString()}</small>}{result&&<small>{result.providerStatusChecked?'Provider status checked on request':'Ledger-only status · no provider request made'}</small>}</div>
+    <div className="runway-job-copy"><strong>{label}</strong><small>Ledger: {job.status} · Maximum reservation: {money(job.maxChargeCents,job.maxChargeCentsInvalid)} · Actual charge: {money(job.actualChargeCents,job.actualChargeCentsInvalid)}</small><small role={charge.anomaly?'alert':'status'}>{charge.message}</small>{job.updatedAt&&<small>Updated {new Date(job.updatedAt).toLocaleString()}</small>}{result&&<small>{result.providerStatusChecked?'Provider status checked on request':'Ledger-only status · no provider request made'}</small>}</div>
     <button type="button" className="smallAction" disabled={checking!==null} onClick={()=>void checkTask(job.id)}>{checking===job.id?'Checking…':'Check status'}</button>
    </article>
   })}
