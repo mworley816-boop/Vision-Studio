@@ -5,3 +5,14 @@ test('complete quote fields only pass structural preview',()=>{const result=prev
 test('invalid quote URLs are rejected',()=>assert.equal(previewProviderEvidence({...input,sourceUrl:'http://invalid.example'},now).status,'blocked'));
 test('expired evidence is rejected',()=>assert.equal(previewProviderEvidence({...input,validUntil:'2026-11-18T00:00:00Z'},now).status,'blocked'));
 test('invalid unit rate is rejected',()=>assert.equal(previewProviderEvidence({...input,unitCostCents:'0'},now).status,'blocked'));
+
+test('known providers must use their own official pricing host',()=>{
+ assert.equal(previewProviderEvidence({...input,sourceUrl:'https://example.com/pricing'},now).status,'blocked');
+ assert.equal(previewProviderEvidence({...input,providerId:'fal',sourceUrl:'https://dev.runwayml.com/pricing'},now).status,'blocked');
+ assert.equal(previewProviderEvidence({...input,providerId:'unknown_provider'},now).status,'blocked');
+});
+test('official host matching remains unverified and never authorizes spending',()=>{
+ const r=previewProviderEvidence(input,now);
+ assert.equal(r.status,'unverified_evidence_preview');
+ for(const key of ['trustedProviderPricing','generationEnabled','providerCalled','jobCreated','paymentAuthorized'])assert.equal(r[key],false);
+});
