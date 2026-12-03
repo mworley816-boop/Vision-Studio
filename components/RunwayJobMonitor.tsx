@@ -1,6 +1,7 @@
 "use client";
 import {useCallback,useEffect,useState} from 'react';
 import {describeRunwayJobStatus} from '../lib/cloud/runway-job-display.mjs';
+import {inspectRunwayChargeLedger} from '../lib/cloud/runway-charge-ledger.mjs';
 
 type Job={id:string;provider:'runway';status:string;maxChargeCents:number|null;actualChargeCents:number|null;updatedAt:string|null};
 type TaskResult={jobId:string;taskCheck:string;ledgerStatus:string;providerStatusChecked:boolean;manualReconciliationRequired?:boolean;generationEnabled:false;paymentAuthorized:false};
@@ -44,8 +45,9 @@ export function RunwayJobMonitor({productionId}:{productionId:string}){
   {jobs.map(job=>{
    const result=checks[job.id];
    const label=describeRunwayJobStatus({ledgerStatus:job.status,taskCheck:result?.taskCheck,manualReconciliationRequired:result?.manualReconciliationRequired});
+   const charge=inspectRunwayChargeLedger({maxChargeCents:job.maxChargeCents,actualChargeCents:job.actualChargeCents});
    return <article className="runway-job-row" key={job.id}>
-    <div className="runway-job-copy"><strong>{label}</strong><small>Ledger: {job.status} · Maximum reservation: {money(job.maxChargeCents)} · Actual charge: {money(job.actualChargeCents)}</small>{job.updatedAt&&<small>Updated {new Date(job.updatedAt).toLocaleString()}</small>}{result&&<small>{result.providerStatusChecked?'Provider status checked on request':'Ledger-only status · no provider request made'}</small>}</div>
+    <div className="runway-job-copy"><strong>{label}</strong><small>Ledger: {job.status} · Maximum reservation: {money(job.maxChargeCents)} · Actual charge: {money(job.actualChargeCents)}</small><small role={charge.anomaly?'alert':'status'}>{charge.message}</small>{job.updatedAt&&<small>Updated {new Date(job.updatedAt).toLocaleString()}</small>}{result&&<small>{result.providerStatusChecked?'Provider status checked on request':'Ledger-only status · no provider request made'}</small>}</div>
     <button type="button" className="smallAction" disabled={checking!==null} onClick={()=>void checkTask(job.id)}>{checking===job.id?'Checking…':'Check status'}</button>
    </article>
   })}
