@@ -10,6 +10,12 @@ const headers={'Cache-Control':'no-store, max-age=0'};
  */
 export async function GET(request:Request){
  const params=new URL(request.url).searchParams;
+ const allowed=new Set(['kind','scenes','seconds']);
+ const seen=new Set<string>();
+ for(const key of params.keys()){
+  if(!allowed.has(key)||seen.has(key))return NextResponse.json({error:'Unexpected or duplicate estimate parameter.',generationEnabled:false},{status:400,headers});
+  seen.add(key);
+ }
  const kind=params.get('kind');
  const scenes=params.get('scenes');
  const seconds=params.get('seconds');
