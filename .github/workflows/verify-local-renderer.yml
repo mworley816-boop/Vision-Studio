@@ -7,7 +7,7 @@ permissions:
 jobs:
   render-mp4:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -25,3 +25,9 @@ jobs:
           node --test tests/phase125-local-renderer.test.mjs | tee renderer-test.log
           grep -Eq '^# pass 1$' renderer-test.log
           grep -Eq '^# skipped 0$' renderer-test.log
+      - name: Verify full music video and episode lengths
+        run: |
+          set -o pipefail
+          node --test tests/full-length-render.integration.mjs | tee full-render-test.log
+          grep -Eq '^# pass 2$' full-render-test.log
+          grep -Eq '^# skipped 0$' full-render-test.log
