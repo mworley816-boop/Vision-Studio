@@ -32,7 +32,7 @@ export default function ProductionPage(){
  const complete=rows.filter(j=>j.status==='complete').length;
  return <main className="monitorShell">
  <div className="monitorTop"><Link href="/" className="monitorBack">← Studio home</Link><span>PRIVATE WORKSPACE · PRODUCTION MONITOR</span></div>
- <h1>Production <em>Overview</em></h1><p className="monitorIntro">Track separate music videos and animated episodes, approvals, and spending.</p>
+ <h1>Production <em>Overview</em></h1><p><Link href="/render">Open local render workspace</Link></p><p className="monitorIntro">Track separate music videos and animated episodes, approvals, and spending.</p>
  {source==='not-loaded'&&<div className="monitorNotice">No production records loaded. Select Refresh trusted feed to check the authenticated cloud workspace, or restore demonstration records.</div>}
  <div className="monitorFilters"><button disabled={loading} onClick={async()=>{setLoading(true);setError('');try{const response=await fetch('/api/production-feed',{cache:'no-store'});const data=await response.json();if(!response.ok)throw Error(data.error||'Feed unavailable');if(data.source!=='trusted-server'||!Array.isArray(data.rows))throw Error('Untrusted response');setJobs(parseJobs(JSON.stringify(data.rows)));setDemo(false);setSource('trusted');setProject('all');setStatus('all');}catch(e){setError(e instanceof Error?e.message:'Feed unavailable');setJobs([]);setDemo(false);setSource('unavailable');}finally{setLoading(false)}}}>{loading?'Loading…':'Refresh trusted feed'}</button>{source==='trusted'&&<span>Authenticated read-only feed</span>}</div>
  {error&&<p role="alert">{error}</p>}
