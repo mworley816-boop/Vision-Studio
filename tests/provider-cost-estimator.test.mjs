@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {estimateProductionCost} from '../lib/cloud/provider-cost-estimator.mjs';
 const nowMs=1500;
-const sample={verified:true,sourceUrl:'https://dev.runwayml.com/pricing',verifiedAtMs:1000,validUntilMs:2000,currency:'USD',billingUnit:'second',unitCostCents:5};
+const sample={verified:true,sourceUrl:'https://dev.runwayml.com/pricing',verifiedAtMs:1000,validUntilMs:2000,currency:'USD',billingUnit:'second',unitCostCents:5,capabilities:['video']};
 const base={kind:'music',providerId:'runway',modelId:'gen-4-5',sceneCount:5,secondsPerScene:10,nowMs,trustedCatalog:{runway:{'gen-4-5':sample}}};
 test('synthetic in-budget quote remains planning-only',()=>{
  const r=estimateProductionCost(base);
