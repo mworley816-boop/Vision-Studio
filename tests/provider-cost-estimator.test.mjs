@@ -23,3 +23,14 @@ test('episode budget is independently enforced',()=>{
  const r=estimateProductionCost({...base,kind:'episode',sceneCount:40});
  assert.equal(r.estimatedCostCents,2000);assert.equal(r.status,'quote_checked_only');
 });
+
+test('estimator rejects inherited and malformed catalog records',()=>{
+ for(const trustedCatalog of [Object.create(base.trustedCatalog),{runway:Object.create(base.trustedCatalog.runway)},Object.assign([],{runway:base.trustedCatalog.runway}),{runway:{'gen-4-5':Object.assign([],sample)}}]){
+  const r=estimateProductionCost({...base,trustedCatalog});
+  assert.equal(r.status,'blocked');assert.equal(r.paymentAuthorized,false);
+ }
+});
+test('caller cannot increase the production cap or replace calculated quote',()=>{
+ const r=estimateProductionCost({...base,sceneCount:20,requestedMaxCents:999999,quote:{verified:true,estimatedCostCents:1}});
+ assert.equal(r.status,'blocked');assert.equal(r.maximumCostCents,500);assert.equal(r.paymentAuthorized,false);
+});
