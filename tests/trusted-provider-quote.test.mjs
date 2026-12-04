@@ -23,5 +23,10 @@ for(const [name,changes] of [
  ['over budget',{requestedMaxCents:400}],
  ['unverified source',{trustedCatalog:{runway:{'gen-4-5':{...trustedCatalog.runway['gen-4-5'],verified:false}}}}],
  ['missing source URL',{trustedCatalog:{runway:{'gen-4-5':{...trustedCatalog.runway['gen-4-5'],sourceUrl:''}}}}],
- ['non-USD trusted quote',{trustedCatalog:{runway:{'gen-4-5':{...trustedCatalog.runway['gen-4-5'],currency:'EUR'}}}}],\n ['wrong billing unit',{trustedCatalog:{runway:{'gen-4-5':{...trustedCatalog.runway['gen-4-5'],billingUnit:'minute'}}}}],\n ['missing video capability',{trustedCatalog:{runway:{'gen-4-5':{...trustedCatalog.runway['gen-4-5'],capabilities:['audio']}}}}],\n ['unsupported capability',{trustedCatalog:{runway:{'gen-4-5':{...trustedCatalog.runway['gen-4-5'],capabilities:['video','unknown']}}}}],\n ['invalid provider identifier',{providerId:'../runway'}],\n ['invalid model identifier',{modelId:'../model'}],
+ ['non-USD trusted quote',{trustedCatalog:{runway:{'gen-4-5':{...trustedCatalog.runway['gen-4-5'],currency:'EUR'}}}}],
+ ['wrong billing unit',{trustedCatalog:{runway:{'gen-4-5':{...trustedCatalog.runway['gen-4-5'],billingUnit:'minute'}}}}],
+ ['missing video capability',{trustedCatalog:{runway:{'gen-4-5':{...trustedCatalog.runway['gen-4-5'],capabilities:['audio']}}}}],
+ ['unsupported capability',{trustedCatalog:{runway:{'gen-4-5':{...trustedCatalog.runway['gen-4-5'],capabilities:['video','unknown']}}}}],
+ ['invalid provider identifier',{providerId:'../runway'}],
+ ['invalid model identifier',{modelId:'../model'}],
 ])test('fails closed: '+name,()=>{const r=check({...args,...changes});assert.equal(r.status,'blocked');assert.equal(r.paymentAuthorized,false);assert.equal(r.providerCalled,false);assert.equal(r.jobCreated,false)});
