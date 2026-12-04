@@ -16,13 +16,14 @@ export function renderLocalVideo(input,{root,output}){
  };
  const out=resolve(base,output);
  if(!inside(out)||!inside(realpathSync(dirname(out)))&&realpathSync(dirname(out))!==base||!out.endsWith('.mp4')||existsSync(out))throw Error('Choose a new MP4 output inside root');
+ if(input.audioTracks!==undefined&&!Array.isArray(input.audioTracks))throw Error('Invalid audio tracks');
  const audio=input.audioTracks?.length?buildAudioTimelinePlan(input):null;
  const video=audio?audio.video:buildVideoAssemblyPlan(input);
  if(!video||video.status!=='assembly_plan_only'||audio&&audio.status!=='audio_timeline_plan_only')throw Error('Invalid production plan');
  const args=['-nostdin','-v','error','-n'];
  const filters=[];
  const probe=(p,kind,minimum)=>{
-  const result=spawnSync('ffprobe',['-v','error','-select_streams',kind,'-show_entries','stream=duration','-of','json',p],{encoding:'utf8',timeout:30000});
+  const result=spawnSync('ffprobe',['-v','error','-protocol_whitelist','file,pipe','-select_streams',kind,'-show_entries','stream=duration','-of','json',p],{encoding:'utf8',timeout:30000});
   if(result.status!==0)throw Error('Media probe failed');
   const duration=Number(JSON.parse(result.stdout).streams?.[0]?.duration);
   if(!Number.isFinite(duration)||duration+0.001<minimum)throw Error('Media duration is shorter than planned or unavailable');
