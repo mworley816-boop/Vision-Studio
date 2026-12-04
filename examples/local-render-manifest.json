@@ -1,0 +1,47 @@
+{
+  "scenes": [
+    {
+      "id": "opening",
+      "duration": 1
+    },
+    {
+      "id": "closing",
+      "duration": 1
+    }
+  ],
+  "results": [
+    {
+      "clipIndex": 0,
+      "sceneId": "opening",
+      "sceneOffsetSeconds": 0,
+      "durationSeconds": 1,
+      "status": "completed",
+      "assetId": "opening"
+    },
+    {
+      "clipIndex": 1,
+      "sceneId": "closing",
+      "sceneOffsetSeconds": 0,
+      "durationSeconds": 1,
+      "status": "completed",
+      "assetId": "closing"
+    }
+  ],
+  "assets": {
+    "opening": "opening.mp4",
+    "closing": "closing.mp4",
+    "music": "music.wav"
+  },
+  "audioTracks": [
+    {
+      "id": "soundtrack",
+      "assetId": "music",
+      "role": "music",
+      "startMs": 0,
+      "sourceOffsetMs": 0,
+      "sourceDurationMs": 2000,
+      "lengthMs": 2000,
+      "gain": 0.8
+    }
+  ]
+}
