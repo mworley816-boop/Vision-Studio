@@ -97,6 +97,8 @@ jobs:
           fi
           python -m pip install 'playwright==1.56.0'
           python -m playwright install --with-deps chromium
+      - name: Install media verification tools
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - name: Start Next.js and test dashboard
         shell: bash
         run: |
@@ -124,6 +126,7 @@ jobs:
             exit 1
           fi
           python browser-tests/test_next_dashboard.py
+          python browser-tests/test_render_export.py
       - name: Upload dashboard browser diagnostics
         if: always()
         uses: actions/upload-artifact@v4
