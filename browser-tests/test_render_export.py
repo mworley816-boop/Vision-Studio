@@ -33,6 +33,27 @@ with tempfile.TemporaryDirectory() as directory:
             page.get_by_role("button", name="Render and download with soundtrack").click()
         mixed = root / "mixed.webm"
         pending.value.save_as(str(mixed))
+        page.get_by_label("Preview export format").select_option("mp4")
+        supported = page.evaluate("""() => ['video/mp4;codecs=avc1.42001f,mp4a.40.2',
+            'video/mp4;codecs=avc1,mp4a.40.2'].some(m => MediaRecorder.isTypeSupported(m))""")
+        if supported:
+            with page.expect_download(timeout=60000) as pending:
+                page.get_by_role("button", name="Render and download with soundtrack").click()
+            assert pending.value.suggested_filename.endswith(".mp4")
+            mp4 = root / "native.mp4"
+            pending.value.save_as(str(mp4))
+            info = json.loads(subprocess.check_output(["ffprobe", "-v", "error",
+                "-show_format", "-show_streams", "-of", "json", str(mp4)]))
+            assert "mp4" in info["format"]["format_name"]
+            assert any(s["codec_name"] == "h264" for s in info["streams"])
+            assert any(s["codec_name"] == "aac" for s in info["streams"])
+            subprocess.run(["ffmpeg", "-v", "error", "-xerror", "-i", str(mp4),
+                "-f", "null", "-"], check=True)
+            print("PASS: native MP4 with AAC decoded")
+        else:
+            page.get_by_role("button", name="Render and download with soundtrack").click()
+            page.get_by_role("status").filter(has_text="H.264 MP4 recording is unavailable").wait_for()
+            print("Native MP4 unavailable: fallback guidance verified, MP4 encoding not tested")
         browser.close()
     mixed_probe = json.loads(subprocess.check_output(["ffprobe", "-v", "error",
         "-show_streams", "-of", "json", str(mixed)]))
