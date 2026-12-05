@@ -21,7 +21,9 @@ export default function BrowserRender(){
    async function load(url:string){await new Promise<void>((ok,fail)=>{const timer=setTimeout(()=>fail(Error('Media load timed out')),15000);video.onloadeddata=()=>{clearTimeout(timer);ok()};video.onerror=()=>{clearTimeout(timer);fail(Error('Cannot decode clip'))};video.src=url;video.load()})}
    let total=0;
    for(const url of clips){await load(url);if(!Number.isFinite(video.duration)||video.duration<=0)throw Error('Invalid clip duration');total+=video.duration;if(total>420)throw Error('Maximum total duration is seven minutes');}
-   stream=canvas.captureStream(30);
+   stream=canvas.captureStream(0);
+   const captureTrack=stream.getVideoTracks()[0] as CanvasCaptureMediaStreamTrack;
+   if(typeof captureTrack.requestFrame!=='function')throw Error('Manual canvas frame capture is unavailable');
    if(music&&audioContext){
     audio=document.createElement('audio');const url=URL.createObjectURL(music);urls.push(url);
     const track=audio;
@@ -39,9 +41,9 @@ export default function BrowserRender(){
    for(let i=0;i<clips.length;i++){
     if(cancel.current)throw Error('Cancelled');
     await load(clips[i]);setMessage('Rendering clip '+(i+1)+' of '+clips.length);
-    const draw=()=>{ctx.fillStyle='black';ctx.fillRect(0,0,1280,720);const scale=Math.min(1280/video.videoWidth,720/video.videoHeight);const w=video.videoWidth*scale,h=video.videoHeight*scale;ctx.drawImage(video,(1280-w)/2,(720-h)/2,w,h)};
+    const draw=()=>{ctx.fillStyle='black';ctx.fillRect(0,0,1280,720);const scale=Math.min(1280/video.videoWidth,720/video.videoHeight);const w=video.videoWidth*scale,h=video.videoHeight*scale;ctx.drawImage(video,(1280-w)/2,(720-h)/2,w,h);captureTrack.requestFrame()};
     draw();await video.play();if(rec.state==='inactive')rec.start(1000);else rec.resume();if(audio)await audio.play();
-    await new Promise<void>((ok,fail)=>{let frame=0;const start=performance.now();const tick=()=>{if(cancel.current||rec.state==='inactive'||performance.now()-start>(video.duration+30)*1000){cancelAnimationFrame(frame);fail(Error('Rendering interrupted'));return}if(video.ended){ok();return}draw();frame=requestAnimationFrame(tick)};tick()});
+    await new Promise<void>((ok,fail)=>{let frame=0;let lastDraw=-Infinity;const start=performance.now();const tick=()=>{if(cancel.current||rec.state==='inactive'||performance.now()-start>(video.duration+30)*1000){cancelAnimationFrame(frame);fail(Error('Rendering interrupted'));return}if(video.ended){ok();return}const now=performance.now();if(now-lastDraw>=30){draw();lastDraw=now}frame=requestAnimationFrame(tick)};tick()});
     audio?.pause();rec.pause();
    }
    rec.stop();const blob=await finished;if(!blob.size)throw Error('Empty recording');
