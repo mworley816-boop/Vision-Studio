@@ -1,4 +1,6 @@
 import json
+import math
+import struct
 import os
 import subprocess
 import tempfile
@@ -38,6 +40,36 @@ with tempfile.TemporaryDirectory() as directory:
     assert any(s["codec_name"] == "vp8" for s in mixed_probe["streams"])
     subprocess.run(["ffmpeg", "-v", "error", "-xerror", "-i", str(mixed),
                     "-f", "null", "-"], check=True)
+    pcm = subprocess.check_output(["ffmpeg", "-v", "error", "-i", str(mixed),
+        "-map", "0:a:0", "-ac", "1", "-ar", "16000", "-f", "s16le", "-"])
+    samples = [v[0] for v in struct.iter_unpack("<h", pcm)]
+    assert 3.5 <= len(samples) / 16000 <= 4.5, "Unexpected audio duration"
+    for start in (0.5, 1.5, 2.0, 2.5, 3.0):
+        window = samples[int(start*16000):int((start+0.25)*16000)]
+        assert len(window) == 4000
+        rms = math.sqrt(sum(v*v for v in window)/len(window))
+        assert rms > 300, (start, rms, "Missing audible soundtrack")
+        # Check that the expected 440 Hz tone dominates nearby frequencies.
+        def power(hz):
+            return sum(sum(v*fn(2*math.pi*hz*i/16000)
+                for i,v in enumerate(window))**2 for fn in (math.sin,math.cos))
+        assert power(440) > 10*max(power(330),power(550),1), start
+    packets = json.loads(subprocess.check_output(["ffprobe", "-v", "error",
+        "-show_packets", "-show_entries", "packet=stream_index,pts_time,duration_time",
+        "-of", "json", str(mixed)]))["packets"]
+    ends = {}
+    starts = {}
+    for packet in packets:
+        if "pts_time" not in packet:
+            continue
+        index = packet["stream_index"]
+        pts = float(packet["pts_time"])
+        starts[index] = min(starts.get(index, pts), pts)
+        ends[index] = max(ends.get(index, pts), pts+float(packet.get("duration_time", 0)))
+    assert len(ends) == 2, ends
+    assert max(starts.values())-min(starts.values()) < 0.25, starts
+    assert max(ends.values())-min(ends.values()) < 0.35, ends
+    assert all(3.5 <= ends[i]-starts[i] <= 4.5 for i in ends), ends
     probe = json.loads(subprocess.check_output(["ffprobe", "-v", "error",
         "-count_frames", "-show_streams", "-of", "json", str(output)]))
     video = next(s for s in probe["streams"] if s["codec_type"] == "video")
