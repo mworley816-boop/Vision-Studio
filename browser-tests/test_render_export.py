@@ -23,7 +23,21 @@ with tempfile.TemporaryDirectory() as directory:
             page.get_by_role("button", name="Render and download silent preview").click()
         output = root / "preview.webm"
         pending.value.save_as(str(output))
+        tone = root / "music.wav"
+        subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i",
+                        "sine=frequency=440:duration=5", str(tone)], check=True)
+        page.get_by_label("Preview soundtrack").set_input_files(str(tone))
+        with page.expect_download(timeout=60000) as pending:
+            page.get_by_role("button", name="Render and download with soundtrack").click()
+        mixed = root / "mixed.webm"
+        pending.value.save_as(str(mixed))
         browser.close()
+    mixed_probe = json.loads(subprocess.check_output(["ffprobe", "-v", "error",
+        "-show_streams", "-of", "json", str(mixed)]))
+    assert any(s["codec_name"] == "opus" for s in mixed_probe["streams"])
+    assert any(s["codec_name"] == "vp8" for s in mixed_probe["streams"])
+    subprocess.run(["ffmpeg", "-v", "error", "-xerror", "-i", str(mixed),
+                    "-f", "null", "-"], check=True)
     probe = json.loads(subprocess.check_output(["ffprobe", "-v", "error",
         "-count_frames", "-show_streams", "-of", "json", str(output)]))
     video = next(s for s in probe["streams"] if s["codec_type"] == "video")
