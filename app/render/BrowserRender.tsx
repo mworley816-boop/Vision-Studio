@@ -3,6 +3,7 @@ import {useState,useRef} from 'react';
 export default function BrowserRender(){
  const [files,setFiles]=useState<File[]>([]);
  const [music,setMusic]=useState<File|null>(null);
+ const [format,setFormat]=useState<'webm'|'mp4'>('webm');
  const [busy,setBusy]=useState(false);
  const [message,setMessage]=useState('');
  const cancel=useRef(false);
@@ -12,9 +13,10 @@ export default function BrowserRender(){
   let audioContext:AudioContext|undefined;let audio:HTMLAudioElement|undefined;
   let stream:MediaStream|undefined;let recorder:MediaRecorder|undefined;
   try{
-   const mime=music?'video/webm;codecs=vp8,opus':'video/webm;codecs=vp8';
+   const candidates=format==='mp4'?(music?['video/mp4;codecs=avc1.42001f,mp4a.40.2','video/mp4;codecs=avc1,mp4a.40.2']:['video/mp4;codecs=avc1.42001f','video/mp4;codecs=avc1']):[music?'video/webm;codecs=vp8,opus':'video/webm;codecs=vp8'];
+   const mime=typeof MediaRecorder==='undefined'?undefined:candidates.find(value=>MediaRecorder.isTypeSupported(value));
+   if(!mime)throw Error(format==='mp4'?'H.264 MP4 recording is unavailable in this browser. Choose WebM or use the local MP4 renderer.':'This browser does not support WebM recording.');
    if(music){audioContext=new AudioContext();await audioContext.resume();}
-   if(typeof MediaRecorder==='undefined'||!MediaRecorder.isTypeSupported(mime))throw Error('This browser does not support WebM recording.');
    const canvas=document.createElement('canvas');canvas.width=1280;canvas.height=720;
    const ctx=canvas.getContext('2d');if(!ctx)throw Error('Canvas unavailable');
    const clips=files.map(f=>{const url=URL.createObjectURL(f);urls.push(url);return url});
@@ -35,7 +37,7 @@ export default function BrowserRender(){
    }
    recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:2500000});
    const chunks:Blob[]=[];const rec=recorder;
-   const finished=new Promise<Blob>((ok,fail)=>{rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};rec.onstop=()=>ok(new Blob(chunks,{type:'video/webm'}));rec.onerror=()=>fail(Error('Recording failed'))});
+   const finished=new Promise<Blob>((ok,fail)=>{rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};rec.onstop=()=>ok(new Blob(chunks,{type:format==='mp4'?'video/mp4':'video/webm'}));rec.onerror=()=>fail(Error('Recording failed'))});
    // Attach rejection handler immediately while playback is in progress.
    void finished.catch(()=>{});
    for(let i=0;i<clips.length;i++){
@@ -47,9 +49,9 @@ export default function BrowserRender(){
     audio?.pause();rec.pause();
    }
    rec.stop();const blob=await finished;if(!blob.size)throw Error('Empty recording');
-   const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='vision-local-preview.webm';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);setMessage(music?'WebM preview with soundtrack downloaded.':'Silent WebM preview downloaded.');
+   const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='vision-local-preview.'+format;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);setMessage(format.toUpperCase()+(music?' preview with soundtrack downloaded.':' silent preview downloaded.'));
   }catch(e){setMessage(e instanceof Error?e.message:'Rendering failed')}
   finally{audio?.pause();if(audio){audio.removeAttribute('src');audio.load()}if(audioContext)void audioContext.close().catch(()=>{});video.pause();if(recorder&&recorder.state!=='inactive')recorder.stop();stream?.getTracks().forEach(t=>t.stop());video.removeAttribute('src');video.load();urls.forEach(u=>URL.revokeObjectURL(u));setBusy(false)}
  }
- return <section className="monitorCard"><h2>Render a local video preview</h2><p>Experimental WebM export with optional soundtrack. Source clip audio is discarded. Select clips in order; full clip durations are used. Keep this tab visible during rendering. No upload or AI provider calls.</p><input aria-label="Preview video clips" type="file" accept="video/*" multiple disabled={busy} onChange={e=>setFiles(Array.from(e.target.files??[]))}/><label>Optional preview soundtrack<input aria-label="Preview soundtrack" type="file" accept="audio/*" disabled={busy} onChange={e=>setMusic(e.target.files?.[0]??null)}/></label><ol>{files.map((f,i)=><li key={i}>{f.name}</li>)}</ol><button disabled={busy||!files.length||files.length>100} onClick={render}>{music?'Render and download with soundtrack':'Render and download silent preview'}</button>{busy&&<button onClick={()=>{cancel.current=true}}>Cancel</button>}<p role="status">{message}</p></section>
+ return <section className="monitorCard"><h2>Render a local video preview</h2><p>Experimental WebM or native MP4 export with optional soundtrack. MP4 requires browser H.264 support (and AAC for soundtracks). Source clip audio is discarded. Select clips in order; full clip durations are used. Keep this tab visible during rendering. No upload or AI provider calls.</p><input aria-label="Preview video clips" type="file" accept="video/*" multiple disabled={busy} onChange={e=>setFiles(Array.from(e.target.files??[]))}/><label>Optional preview soundtrack<input aria-label="Preview soundtrack" type="file" accept="audio/*" disabled={busy} onChange={e=>setMusic(e.target.files?.[0]??null)}/></label><label>Export format<select aria-label="Preview export format" disabled={busy} value={format} onChange={e=>setFormat(e.target.value==='mp4'?'mp4':'webm')}><option value="webm">WebM (VP8)</option><option value="mp4">MP4 (H.264)</option></select></label><ol>{files.map((f,i)=><li key={i}>{f.name}</li>)}</ol><button disabled={busy||!files.length||files.length>100} onClick={render}>{music?'Render and download with soundtrack':'Render and download silent preview'}</button>{busy&&<button onClick={()=>{cancel.current=true}}>Cancel</button>}<p role="status">{message}</p></section>
 }
