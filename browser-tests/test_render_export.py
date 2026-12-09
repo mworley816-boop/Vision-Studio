@@ -54,7 +54,41 @@ with tempfile.TemporaryDirectory() as directory:
             page.get_by_role("button", name="Render and download with soundtrack").click()
             page.get_by_role("status").filter(has_text="H.264 MP4 recording is unavailable").wait_for()
             print("Native MP4 unavailable: fallback guidance verified, MP4 encoding not tested")
+        page.reload()
+        manifest = root / "production.json"
+        manifest.write_text(json.dumps({
+            "scenes": [{"id": "blue", "duration": 1}, {"id": "red", "duration": 1}],
+            "results": [
+                {"clipIndex": i, "sceneId": color, "sceneOffsetSeconds": 0,
+                 "durationSeconds": 1, "status": "completed", "assetId": color}
+                for i, color in enumerate(("blue", "red"))
+            ],
+            "assets": {"blue": "blue.webm", "red": "red.webm"}
+        }))
+        page.get_by_label("Preview production manifest").set_input_files(str(manifest))
+        page.get_by_text("Manifest timeline: 2 clips", exact=False).wait_for()
+        page.get_by_label("Preview video clips").set_input_files(clips[:1])
+        page.get_by_role("button", name="Render and download silent preview").click()
+        page.get_by_role("status").filter(has_text="Select exactly one file named blue.webm").wait_for()
+        page.get_by_label("Preview video clips").set_input_files(clips)
+        with page.expect_download(timeout=60000) as pending:
+            page.get_by_role("button", name="Render and download silent preview").click()
+        assembled = root / "assembled.webm"
+        pending.value.save_as(str(assembled))
         browser.close()
+    frames = json.loads(subprocess.check_output(["ffprobe", "-v", "error",
+        "-select_streams", "v:0", "-show_frames", "-show_entries",
+        "frame=best_effort_timestamp_time", "-of", "json", str(assembled)]))["frames"]
+    times = [float(frame["best_effort_timestamp_time"]) for frame in frames]
+    assert 1.7 <= times[-1]-times[0] <= 2.3, times
+    for at, expected in ((0.4, "blue"), (1.4, "red")):
+        rgb = subprocess.check_output(["ffmpeg", "-v", "error", "-ss", str(at),
+            "-i", str(assembled), "-frames:v", "1", "-vf", "scale=1:1",
+            "-pix_fmt", "rgb24", "-f", "rawvideo", "-"])
+        assert len(rgb) == 3, rgb
+        red, green, blue = rgb
+        assert (blue > red+100 if expected == "blue" else red > blue+100), (at, rgb)
+    print("PASS: manifest order, missing asset rejection and planned trimming verified")
     mixed_probe = json.loads(subprocess.check_output(["ffprobe", "-v", "error",
         "-show_streams", "-of", "json", str(mixed)]))
     assert any(s["codec_name"] == "opus" for s in mixed_probe["streams"])
