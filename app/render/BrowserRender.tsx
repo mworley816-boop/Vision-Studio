@@ -3,11 +3,40 @@ import {useState,useRef} from 'react';
 export default function BrowserRender(){
  const [files,setFiles]=useState<File[]>([]);
  const [plan,setPlan]=useState<{name:string;seconds:number}[]|null>(null);
+ const [cloudProject,setCloudProject]=useState('');
+ const [cloudProduction,setCloudProduction]=useState('');
+ const [cloudScenes,setCloudScenes]=useState('');
+ const [cloudReview,setCloudReview]=useState(false);
  const [music,setMusic]=useState<File|null>(null);
  const [format,setFormat]=useState<'webm'|'mp4'>('webm');
  const [busy,setBusy]=useState(false);
  const [message,setMessage]=useState('');
  const cancel=useRef(false);
+ async function loadCloud(){
+  setBusy(true);setMessage('Loading private scenes');cancel.current=false;
+  setFiles([]);setPlan(null);setCloudReview(false);
+  try{
+   const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+   if(!uuid.test(cloudProject)||!uuid.test(cloudProduction))throw Error('Enter valid project and production IDs');
+   const entries=cloudScenes.trim().split(/\r?\n/).map(line=>{const parts=line.trim().split(/\s+/);const seconds=Number(parts[1]);if(parts.length!==2||!uuid.test(parts[0])||!Number.isInteger(seconds)||seconds<1||seconds>15)throw Error('Each line must contain an asset ID and 1–15 planned seconds');return {id:parts[0],seconds}});
+   if(entries.length>100||entries.reduce((n,e)=>n+e.seconds,0)>420)throw Error('Timeline exceeds limits');
+   const loaded=new Map<string,File>();let bytes=0;
+   for(const entry of entries){
+    if(cancel.current)throw Error('Cancelled');
+    if(loaded.has(entry.id))continue;
+    const query=new URLSearchParams({projectId:cloudProject,productionId:cloudProduction,assetId:entry.id});
+    const response=await fetch('/api/private-render-video?'+query,{cache:'no-store',credentials:'same-origin',signal:AbortSignal.timeout(30000)});
+    const type=response.headers.get('Content-Type');
+    if(!response.ok||(type!=='video/mp4'&&type!=='video/webm'))throw Error('Private video unavailable: '+entry.id);
+    const blob=await response.blob();bytes+=blob.size;
+    if(!blob.size||blob.size>25*1024*1024||bytes>128*1024*1024)throw Error('Cloud media exceeds preview size limits');
+    loaded.set(entry.id,new File([blob],entry.id+(type==='video/mp4'?'.mp4':'.webm'),{type}));
+   }
+   if(cancel.current)throw Error('Cancelled');
+   setFiles([...loaded.values()]);setPlan(entries.map(e=>({name:loaded.get(e.id)!.name,seconds:e.seconds})));setCloudReview(true);
+   setMessage('Cloud clips loaded. Checksums are not verified. Review the timeline before rendering.');
+  }catch(e){setMessage(e instanceof Error?e.message:'Cloud retrieval failed')}finally{setBusy(false)}
+ }
  async function render(){
   setBusy(true);setMessage('Preparing local video');cancel.current=false;
   const urls:string[]=[];const video=document.createElement('video');video.muted=true;video.playsInline=true;
@@ -56,7 +85,7 @@ export default function BrowserRender(){
   }catch(e){setMessage(e instanceof Error?e.message:'Rendering failed')}
   finally{audio?.pause();if(audio){audio.removeAttribute('src');audio.load()}if(audioContext)void audioContext.close().catch(()=>{});video.pause();if(recorder&&recorder.state!=='inactive')recorder.stop();stream?.getTracks().forEach(t=>t.stop());video.removeAttribute('src');video.load();urls.forEach(u=>URL.revokeObjectURL(u));setBusy(false)}
  }
- return <section className="monitorCard"><h2>Render a local video preview</h2><p>Experimental WebM or native MP4 export with optional soundtrack. MP4 requires browser H.264 support (and AAC for soundtracks). Source clip audio is discarded. Select clips in order, or import a local production manifest to use its ordering and planned durations. Keep this tab visible during rendering. No upload or AI provider calls.</p><label>Import local production manifest<input aria-label="Preview production manifest" type="file" accept=".json,application/json" disabled={busy} onChange={async e=>{const file=e.target.files?.[0];setPlan(null);if(!file)return;try{
+ return <section className="monitorCard"><h2>Render a local video preview</h2><p>Experimental WebM or native MP4 export with optional soundtrack. MP4 requires browser H.264 support (and AAC for soundtracks). Source clip audio is discarded. Select clips in order, or import a local production manifest to use its ordering and planned durations. Keep this tab visible during rendering. No upload or AI provider calls.</p><details><summary>Load saved cloud scenes (experimental)</summary><p>Enter the saved production IDs and video asset IDs in timeline order. Private downloads are not checksum verified; this is a manual preview, not an approved production export.</p><label>Cloud project ID<input value={cloudProject} disabled={busy} onChange={e=>setCloudProject(e.target.value)}/></label><label>Cloud production ID<input value={cloudProduction} disabled={busy} onChange={e=>setCloudProduction(e.target.value)}/></label><label>Cloud scene asset IDs and seconds<textarea rows={4} value={cloudScenes} disabled={busy} onChange={e=>setCloudScenes(e.target.value)} placeholder="asset-uuid 5"/></label><button disabled={busy||!cloudProject||!cloudProduction||!cloudScenes.trim()} onClick={loadCloud}>Load private cloud scenes</button></details>{cloudReview&&<p>Cloud media: checksum not verified. Manual preview only.</p>}<label>Import local production manifest<input aria-label="Preview production manifest" type="file" accept=".json,application/json" disabled={busy} onChange={async e=>{const file=e.target.files?.[0];setPlan(null);if(cloudReview)setFiles([]);setCloudReview(false);if(!file)return;try{
  if(file.size>1000000)throw Error('Manifest too large');
  const data=JSON.parse(await file.text());
  if(!Array.isArray(data.scenes)||!Array.isArray(data.results)||!data.assets||data.scenes.length<1||data.scenes.length>100||data.results.length!==data.scenes.length)throw Error('Expected a local manifest with one completed clip per scene');
@@ -70,5 +99,5 @@ export default function BrowserRender(){
  if(total>420)throw Error('Maximum total duration is seven minutes');
  if(data.audioTracks?.length)throw Error('Import a video-only manifest; select the soundtrack separately');
  setPlan(entries);setMessage('Manifest loaded. Select matching local video files.');
- }catch(err){setMessage(err instanceof Error?err.message:'Invalid manifest')}}}/></label>{plan&&<div><p>Manifest timeline: {plan.length} clips · {plan.reduce((n,c)=>n+c.seconds,0)} seconds</p><ol>{plan.map((c,i)=><li key={i}>{c.name} — {c.seconds}s</li>)}</ol><button disabled={busy} onClick={()=>setPlan(null)}>Clear manifest</button></div>}<input aria-label="Preview video clips" type="file" accept="video/*" multiple disabled={busy} onChange={e=>setFiles(Array.from(e.target.files??[]))}/><label>Optional preview soundtrack<input aria-label="Preview soundtrack" type="file" accept="audio/*" disabled={busy} onChange={e=>setMusic(e.target.files?.[0]??null)}/></label><label>Export format<select aria-label="Preview export format" disabled={busy} value={format} onChange={e=>setFormat(e.target.value==='mp4'?'mp4':'webm')}><option value="webm">WebM (VP8)</option><option value="mp4">MP4 (H.264)</option></select></label><ol>{files.map((f,i)=><li key={i}>{f.name}</li>)}</ol><button disabled={busy||!files.length||files.length>100} onClick={render}>{music?'Render and download with soundtrack':'Render and download silent preview'}</button>{busy&&<button onClick={()=>{cancel.current=true}}>Cancel</button>}<p role="status">{message}</p></section>
+ }catch(err){setMessage(err instanceof Error?err.message:'Invalid manifest')}}}/></label>{plan&&<div><p>Manifest timeline: {plan.length} clips · {plan.reduce((n,c)=>n+c.seconds,0)} seconds</p><ol>{plan.map((c,i)=><li key={i}>{c.name} — {c.seconds}s</li>)}</ol><button disabled={busy} onClick={()=>setPlan(null)}>Clear manifest</button></div>}<input aria-label="Preview video clips" type="file" accept="video/*" multiple disabled={busy} onChange={e=>{setFiles(Array.from(e.target.files??[]));if(cloudReview){setPlan(null);setCloudReview(false)}}}/><label>Optional preview soundtrack<input aria-label="Preview soundtrack" type="file" accept="audio/*" disabled={busy} onChange={e=>setMusic(e.target.files?.[0]??null)}/></label><label>Export format<select aria-label="Preview export format" disabled={busy} value={format} onChange={e=>setFormat(e.target.value==='mp4'?'mp4':'webm')}><option value="webm">WebM (VP8)</option><option value="mp4">MP4 (H.264)</option></select></label><ol>{files.map((f,i)=><li key={i}>{f.name}</li>)}</ol><button disabled={busy||!files.length||files.length>100} onClick={render}>{music?'Render and download with soundtrack':'Render and download silent preview'}</button>{busy&&<button onClick={()=>{cancel.current=true}}>Cancel</button>}<p role="status">{message}</p></section>
 }
