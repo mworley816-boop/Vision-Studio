@@ -1,8 +1,15 @@
 'use client';
 import {useState,useRef} from 'react';
+import {browserClient} from '../../lib/cloud/browser';
+import {requireStudioOwner} from '../../lib/cloud/owner-access.mjs';
 export default function BrowserRender(){
  const [files,setFiles]=useState<File[]>([]);
  const [plan,setPlan]=useState<{name:string;seconds:number}[]|null>(null);
+ const [projects,setProjects]=useState<{id:string;title:string}[]>([]);
+ const [productions,setProductions]=useState<{id:string;title:string}[]>([]);
+ const [assets,setAssets]=useState<{id:string;media_type:string}[]>([]);
+ const [selectedAsset,setSelectedAsset]=useState('');
+ const [seconds,setSeconds]=useState(5);
  const [cloudProject,setCloudProject]=useState('');
  const [cloudProduction,setCloudProduction]=useState('');
  const [cloudScenes,setCloudScenes]=useState('');
@@ -12,6 +19,24 @@ export default function BrowserRender(){
  const [busy,setBusy]=useState(false);
  const [message,setMessage]=useState('');
  const cancel=useRef(false);
+ async function browseCloud(level:'projects'|'productions'|'assets',id=''){
+  setBusy(true);setMessage('Loading saved '+level);
+  try{
+   const client=browserClient();const owner=await requireStudioOwner(client);
+   if(level==='projects'){
+    setProjects([]);setProductions([]);setAssets([]);setCloudProject('');setCloudProduction('');setCloudScenes('');setSelectedAsset('');
+    const {data,error}=await client.from('studio_projects').select('id,title').eq('owner_id',owner).order('title').limit(100);
+    if(error)throw Error('Saved projects unavailable');setProjects(data??[]);
+   }else if(level==='productions'){
+    setCloudProject(id);setCloudProduction('');setProductions([]);setAssets([]);setCloudScenes('');setSelectedAsset('');
+    if(id){const {data,error}=await client.from('studio_productions').select('id,title').eq('owner_id',owner).eq('project_id',id).order('title').limit(100);if(error)throw Error('Saved productions unavailable');setProductions(data??[]);}
+   }else{
+    setCloudProduction(id);setAssets([]);setCloudScenes('');setSelectedAsset('');
+    if(id){const {data,error}=await client.from('studio_assets').select('id,media_type').eq('owner_id',owner).eq('project_id',cloudProject).eq('production_id',id).in('media_type',['video/mp4','video/webm']).order('created_at').limit(100);if(error)throw Error('Saved video assets unavailable');setAssets(data??[]);}
+   }
+   setMessage('Saved '+level+' loaded (up to 100).');
+  }catch(e){setMessage(e instanceof Error?e.message:'Cloud listing unavailable')}finally{setBusy(false)}
+ }
  async function loadCloud(){
   setBusy(true);setMessage('Loading private scenes');cancel.current=false;
   setFiles([]);setPlan(null);setCloudReview(false);
@@ -85,7 +110,7 @@ export default function BrowserRender(){
   }catch(e){setMessage(e instanceof Error?e.message:'Rendering failed')}
   finally{audio?.pause();if(audio){audio.removeAttribute('src');audio.load()}if(audioContext)void audioContext.close().catch(()=>{});video.pause();if(recorder&&recorder.state!=='inactive')recorder.stop();stream?.getTracks().forEach(t=>t.stop());video.removeAttribute('src');video.load();urls.forEach(u=>URL.revokeObjectURL(u));setBusy(false)}
  }
- return <section className="monitorCard"><h2>Render a local video preview</h2><p>Experimental WebM or native MP4 export with optional soundtrack. MP4 requires browser H.264 support (and AAC for soundtracks). Source clip audio is discarded. Select clips in order, or import a local production manifest to use its ordering and planned durations. Keep this tab visible during rendering. No upload or AI provider calls.</p><details><summary>Load saved cloud scenes (experimental)</summary><p>Enter the saved production IDs and video asset IDs in timeline order. Private downloads are not checksum verified; this is a manual preview, not an approved production export.</p><label>Cloud project ID<input value={cloudProject} disabled={busy} onChange={e=>setCloudProject(e.target.value)}/></label><label>Cloud production ID<input value={cloudProduction} disabled={busy} onChange={e=>setCloudProduction(e.target.value)}/></label><label>Cloud scene asset IDs and seconds<textarea rows={4} value={cloudScenes} disabled={busy} onChange={e=>setCloudScenes(e.target.value)} placeholder="asset-uuid 5"/></label><button disabled={busy||!cloudProject||!cloudProduction||!cloudScenes.trim()} onClick={loadCloud}>Load private cloud scenes</button></details>{cloudReview&&<p>Cloud media: checksum not verified. Manual preview only.</p>}<label>Import local production manifest<input aria-label="Preview production manifest" type="file" accept=".json,application/json" disabled={busy} onChange={async e=>{const file=e.target.files?.[0];setPlan(null);if(cloudReview)setFiles([]);setCloudReview(false);if(!file)return;try{
+ return <section className="monitorCard"><h2>Render a local video preview</h2><p>Experimental WebM or native MP4 export with optional soundtrack. MP4 requires browser H.264 support (and AAC for soundtracks). Source clip audio is discarded. Select clips in order, or import a local production manifest to use its ordering and planned durations. Keep this tab visible during rendering. No upload or AI provider calls.</p><details><summary>Load saved cloud scenes (experimental)</summary><p>Choose a saved project and production, then add video assets in timeline order. Private downloads are not checksum verified; this is a manual preview, not an approved production export.</p><button disabled={busy} onClick={()=>void browseCloud('projects')}>Browse saved projects</button><label>Saved project<select disabled={busy} value={cloudProject} onChange={e=>void browseCloud('productions',e.target.value)}><option value="">Choose project</option>{projects.map(p=><option key={p.id} value={p.id}>{p.title}</option>)}</select></label><label>Saved production<select disabled={busy||!cloudProject} value={cloudProduction} onChange={e=>void browseCloud('assets',e.target.value)}><option value="">Choose production</option>{productions.map(p=><option key={p.id} value={p.id}>{p.title}</option>)}</select></label><label>Saved video asset<select disabled={busy||!cloudProduction} value={selectedAsset} onChange={e=>setSelectedAsset(e.target.value)}><option value="">Choose video</option>{assets.map((a,i)=><option key={a.id} value={a.id}>Video {i+1} · {a.id.slice(0,8)} · {a.media_type}</option>)}</select></label><label>Planned seconds<input type="number" min={1} max={15} value={seconds} disabled={busy} onChange={e=>setSeconds(Number(e.target.value))}/></label><button disabled={busy||!selectedAsset||!Number.isInteger(seconds)||seconds<1||seconds>15} onClick={()=>setCloudScenes(s=>[s.trim(),selectedAsset+' '+seconds].filter(Boolean).join('\n'))}>Add video to timeline</button><label>Cloud scene asset IDs and seconds<textarea rows={4} value={cloudScenes} disabled={busy} onChange={e=>setCloudScenes(e.target.value)} placeholder="asset-uuid 5"/></label><button disabled={busy||!cloudProject||!cloudProduction||!cloudScenes.trim()} onClick={loadCloud}>Load private cloud scenes</button></details>{cloudReview&&<p>Cloud media: checksum not verified. Manual preview only.</p>}<label>Import local production manifest<input aria-label="Preview production manifest" type="file" accept=".json,application/json" disabled={busy} onChange={async e=>{const file=e.target.files?.[0];setPlan(null);if(cloudReview)setFiles([]);setCloudReview(false);if(!file)return;try{
  if(file.size>1000000)throw Error('Manifest too large');
  const data=JSON.parse(await file.text());
  if(!Array.isArray(data.scenes)||!Array.isArray(data.results)||!data.assets||data.scenes.length<1||data.scenes.length>100||data.results.length!==data.scenes.length)throw Error('Expected a local manifest with one completed clip per scene');
