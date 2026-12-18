@@ -21,10 +21,11 @@ function normalizeChargeCents(value:any):{value:number|null;invalid:boolean}{
 export async function GET(request:Request){
  const url=process.env.NEXT_PUBLIC_SUPABASE_URL,key=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
  if(!url||!key)return NextResponse.json({error:'Cloud authentication unavailable'},{status:503,headers});
- let productionId:string|null=null;
+ let productionId:string|null=null,completedOnly=false;
  try{
   const parsed=new URL(request.url);
-  if([...parsed.searchParams.keys()].some(k=>k!=='productionId')||parsed.searchParams.getAll('productionId').length!==1)throw Error();
+  if([...parsed.searchParams.keys()].some(k=>!['productionId','completedOnly'].includes(k))||parsed.searchParams.getAll('productionId').length!==1||parsed.searchParams.getAll('completedOnly').length>1||(parsed.searchParams.has('completedOnly')&&parsed.searchParams.get('completedOnly')!=='1'))throw Error();
+  completedOnly=parsed.searchParams.get('completedOnly')==='1';
   productionId=parsed.searchParams.get('productionId');
   if(!productionId||!UUID.test(productionId))throw Error();
  }catch{return NextResponse.json({error:'A valid productionId is required'},{status:400,headers});}
@@ -33,10 +34,12 @@ export async function GET(request:Request){
   const jar=await cookies();
   const client=createServerClient(url,key,{cookies:{getAll(){return jar.getAll()},setAll(){/* Read-only ledger endpoint. */}}});
   const ownerId=await requireStudioOwner(client);
-  const result=await client.from('studio_paid_jobs')
+  let query=client.from('studio_paid_jobs')
    .select('id,provider,status,max_charge_cents,actual_charge_cents,updated_at')
    .eq('production_id',productionId).eq('owner_id',ownerId)
-   .eq('provider','runway').order('updated_at',{ascending:false}).limit(25);
+   .eq('provider','runway');
+  if(completedOnly)query=query.eq('status','completed');
+  const result=await query.order('updated_at',{ascending:false}).limit(completedOnly?100:25);
   if(result.error)return NextResponse.json({error:'Production job history unavailable'},{status:503,headers});
   const jobs=(result.data??[]).map((job:any)=>{
    const max=normalizeChargeCents(job.max_charge_cents);
