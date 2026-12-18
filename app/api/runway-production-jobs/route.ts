@@ -3,6 +3,8 @@ import {cookies} from 'next/headers';
 import {createServerClient} from '@supabase/ssr';
 import {requireStudioOwner} from '../../../lib/cloud/owner-access.mjs';
 
+import {extractRunwayClipBinding} from '../../../lib/cloud/runway-clip-job-binding.mjs';
+
 export const dynamic='force-dynamic';
 const headers={'Cache-Control':'private, no-store'};
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -35,7 +37,7 @@ export async function GET(request:Request){
   const client=createServerClient(url,key,{cookies:{getAll(){return jar.getAll()},setAll(){/* Read-only ledger endpoint. */}}});
   const ownerId=await requireStudioOwner(client);
   let query=client.from('studio_paid_jobs')
-   .select('id,provider,status,max_charge_cents,actual_charge_cents,updated_at')
+   .select(completedOnly?'id,provider,status,max_charge_cents,actual_charge_cents,updated_at,idempotency_key':'id,provider,status,max_charge_cents,actual_charge_cents,updated_at')
    .eq('production_id',productionId).eq('owner_id',ownerId)
    .eq('provider','runway');
   if(completedOnly)query=query.eq('status','completed');
@@ -47,7 +49,8 @@ export async function GET(request:Request){
    return {id:job.id,provider:'runway',status:typeof job.status==='string'?job.status:'unknown',
     maxChargeCents:max.value,actualChargeCents:actual.value,
     maxChargeCentsInvalid:max.invalid,actualChargeCentsInvalid:actual.invalid,
-    updatedAt:typeof job.updated_at==='string'?job.updated_at:null};
+    updatedAt:typeof job.updated_at==='string'?job.updated_at:null,
+    ...(completedOnly?{clipBinding:extractRunwayClipBinding(job.idempotency_key)}:{})};
   });
   return NextResponse.json({productionId,jobs,generationEnabled:false,providerCalled:false,paymentAuthorized:false},{headers});
  }catch{return NextResponse.json({error:'Owner access required or job history unavailable'},{status:403,headers});}
