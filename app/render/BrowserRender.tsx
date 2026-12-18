@@ -2,6 +2,8 @@
 import {useState,useRef} from 'react';
 import {browserClient} from '../../lib/cloud/browser';
 import {requireStudioOwner} from '../../lib/cloud/owner-access.mjs';
+import {restoreCloudPreviewAssignments,saveCloudPreviewAssignments} from '../../lib/cloud/preview-assignments.mjs';
+import {createCloudClipResultsTemplate,buildCloudClipResultTimeline} from '../../lib/cloud/cloud-clip-results.mjs';
 export default function BrowserRender(){
  const [files,setFiles]=useState<File[]>([]);
  const [plan,setPlan]=useState<{name:string;seconds:number}[]|null>(null);
@@ -11,6 +13,8 @@ export default function BrowserRender(){
  const [storyScenes,setStoryScenes]=useState<{id:string;description:string;duration:number}[]>([]);
  const [assignments,setAssignments]=useState<Record<string,string>>({});
  const [mappingKey,setMappingKey]=useState('');
+ const [cloudRevision,setCloudRevision]=useState<number|null>(null);
+ const [hasCloudMapping,setHasCloudMapping]=useState(false);
  const [selectedAsset,setSelectedAsset]=useState('');
  const [seconds,setSeconds]=useState(5);
  const [cloudProject,setCloudProject]=useState('');
@@ -24,8 +28,9 @@ export default function BrowserRender(){
  const cancel=useRef(false);
  async function browseCloud(level:'projects'|'productions'|'assets',id=''){
   setBusy(true);setMessage('Loading saved '+level);
-  setStoryScenes([]);setAssignments({});setMappingKey('');if(cloudReview){setFiles([]);setPlan(null);setCloudReview(false);}
+  setStoryScenes([]);setAssignments({});setMappingKey('');setCloudRevision(null);setHasCloudMapping(false);if(cloudReview){setFiles([]);setPlan(null);setCloudReview(false);}
   try{
+   let loadedMessage='Saved '+level+' loaded (up to 100).';
    const client=browserClient();const owner=await requireStudioOwner(client);
    if(level==='projects'){
     setProjects([]);setProductions([]);setAssets([]);setCloudProject('');setCloudProduction('');setCloudScenes('');setSelectedAsset('');
@@ -36,13 +41,17 @@ export default function BrowserRender(){
     if(id){const {data,error}=await client.from('studio_productions').select('id,title').eq('owner_id',owner).eq('project_id',id).order('title').limit(100);if(error)throw Error('Saved productions unavailable');setProductions(data??[]);}
    }else{
     setCloudProduction(id);setAssets([]);setCloudScenes('');setSelectedAsset('');
-    if(id){const {data,error}=await client.from('studio_assets').select('id,media_type').eq('owner_id',owner).eq('project_id',cloudProject).eq('production_id',id).in('media_type',['video/mp4','video/webm']).order('created_at').limit(100);if(error)throw Error('Saved video assets unavailable');setAssets(data??[]);const saved=await client.from('studio_productions').select('storyboard').eq('id',id).eq('project_id',cloudProject).eq('owner_id',owner).single();if(saved.error)throw Error('Saved storyboard unavailable');const scenes=saved.data?.storyboard?.scenes;if(Array.isArray(scenes)){
+    if(id){const {data,error}=await client.from('studio_assets').select('id,media_type').eq('owner_id',owner).eq('project_id',cloudProject).eq('production_id',id).in('media_type',['video/mp4','video/webm']).order('created_at').limit(100);if(error)throw Error('Saved video assets unavailable');setAssets(data??[]);const saved=await client.from('studio_productions').select('storyboard,revision').eq('id',id).eq('project_id',cloudProject).eq('owner_id',owner).single();if(saved.error||!saved.data||!Number.isSafeInteger(saved.data.revision))throw Error('Saved storyboard unavailable');setCloudRevision(saved.data.revision);const scenes=saved.data?.storyboard?.scenes;if(Array.isArray(scenes)){
      const valid=scenes.filter((v:any)=>v&&typeof v.id==='string'&&typeof v.description==='string'&&typeof v.duration==='number');
      if(valid.length!==scenes.length)throw Error('Invalid saved storyboard');
      setStoryScenes(valid);
      const key='vision-preview-mapping-v1:'+owner+':'+cloudProject+':'+id;
      setMappingKey(key);
-     try{
+     const cloudMapping=restoreCloudPreviewAssignments(saved.data.storyboard,saved.data.revision,data??[]);
+     if(cloudMapping!==null){
+      setHasCloudMapping(true);setAssignments(cloudMapping);
+      loadedMessage=Object.keys(cloudMapping).length===valid.length&&valid.length?'Cloud scene assignments restored. Review the timeline before rendering.':'Cloud assignments are cleared, incomplete or stale. Match the missing scenes again.';
+     }else try{
       const cached=JSON.parse(localStorage.getItem(key)??'null');
       if(cached?.snapshot===JSON.stringify(valid.map((v:any)=>[v.id,v.description,v.duration]))&&cached.assignments&&typeof cached.assignments==='object'){
        setAssignments(Object.fromEntries(valid.flatMap((v:any)=>Object.hasOwn(cached.assignments,v.id)&&(data??[]).some(a=>a.id===cached.assignments[v.id])?[[v.id,cached.assignments[v.id]]]:[])));
@@ -50,7 +59,7 @@ export default function BrowserRender(){
      }catch{/* Storage unavailable or invalid: require manual assignment. */}
     }}
    }
-   setMessage('Saved '+level+' loaded (up to 100).');
+   setMessage(loadedMessage);
   }catch(e){setMessage(e instanceof Error?e.message:'Cloud listing unavailable')}finally{setBusy(false)}
  }
  function saveMapping(){
@@ -59,6 +68,41 @@ export default function BrowserRender(){
    localStorage.setItem(mappingKey,JSON.stringify({snapshot:JSON.stringify(storyScenes.map(s=>[s.id,s.description,s.duration])),assignments:Object.fromEntries(storyScenes.map(s=>[s.id,assignments[s.id]]))}));
    setMessage('Scene assignments saved on this browser. They will be restored when you reopen the unchanged storyboard.');
   }catch{setMessage('Browser storage unavailable; assignments were not saved')}
+ }
+ async function syncMapping(clear=false){
+  if(!mappingKey||cloudRevision===null||!cloudProject||!cloudProduction){setMessage('Open a saved production first');return}
+  if(!clear&&(!storyScenes.length||storyScenes.some(s=>!assets.some(a=>a.id===assignments[s.id])))){setMessage('Assign every saved scene before saving');return}
+  setBusy(true);setMessage(clear?'Clearing cloud assignments':'Saving cloud assignments');
+  try{
+   const saved=await saveCloudPreviewAssignments(browserClient(),{projectId:cloudProject,productionId:cloudProduction,revision:cloudRevision,assignments:clear?null:assignments});
+   setCloudRevision(saved.revision);setHasCloudMapping(true);
+   try{localStorage.removeItem(mappingKey)}catch{/* Cloud record takes precedence. */}
+   if(clear){setAssignments({});setCloudScenes('');if(cloudReview){setFiles([]);setPlan(null);setCloudReview(false)}}
+   setMessage((clear?'Cloud assignments cleared.':'Scene assignments saved to your cloud production.')+' Reopen the production on another device. Storyboard revision advanced; refresh planning reviews before generation.');
+  }catch(e){setMessage(e instanceof Error?e.message:'Cloud assignments could not be saved')}
+  finally{setBusy(false)}
+ }
+ function clipResultContext(){
+  if(cloudRevision===null||!cloudProject||!cloudProduction)throw Error('Open a saved production first');
+  return {projectId:cloudProject,productionId:cloudProduction,revision:cloudRevision,scenes:storyScenes,assets};
+ }
+ function downloadClipResultsTemplate(){
+  try{
+   const template=createCloudClipResultsTemplate(clipResultContext());
+   const url=URL.createObjectURL(new Blob([JSON.stringify(template,null,2)],{type:'application/json'}));
+   const link=document.createElement('a');link.href=url;link.download='vision-cloud-clip-results.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+   setMessage('Pending clip results template downloaded. It does not create generation jobs.');
+  }catch(e){setMessage(e instanceof Error?e.message:'Cannot prepare results template')}
+ }
+ async function importClipResults(file:File){
+  setBusy(true);setCloudScenes('');if(cloudReview){setFiles([]);setPlan(null);setCloudReview(false)}
+  try{
+   if(file.size>1000000)throw Error('Clip results manifest is too large');
+   const result=buildCloudClipResultTimeline(JSON.parse(await file.text()),clipResultContext());
+   setCloudScenes(result.entries.map(e=>e.id+' '+e.seconds).join('\n'));
+   setMessage('Completed clip references matched: '+result.entries.length+' clips · '+result.totalSeconds+' seconds. Load private cloud scenes to review; media not checksum verified.');
+  }catch(e){setMessage(e instanceof Error?e.message:'Invalid completed clip results')}
+  finally{setBusy(false)}
  }
  async function loadCloud(){
   setBusy(true);setMessage('Loading private scenes');cancel.current=false;
@@ -133,7 +177,7 @@ export default function BrowserRender(){
   }catch(e){setMessage(e instanceof Error?e.message:'Rendering failed')}
   finally{audio?.pause();if(audio){audio.removeAttribute('src');audio.load()}if(audioContext)void audioContext.close().catch(()=>{});video.pause();if(recorder&&recorder.state!=='inactive')recorder.stop();stream?.getTracks().forEach(t=>t.stop());video.removeAttribute('src');video.load();urls.forEach(u=>URL.revokeObjectURL(u));setBusy(false)}
  }
- return <section className="monitorCard"><h2>Render a local video preview</h2><p>Experimental WebM or native MP4 export with optional soundtrack. MP4 requires browser H.264 support (and AAC for soundtracks). Source clip audio is discarded. Select clips in order, or import a local production manifest to use its ordering and planned durations. Keep this tab visible during rendering. No upload or AI provider calls.</p><details><summary>Load saved cloud scenes (experimental)</summary><p>Choose a saved project and production, then add video assets in timeline order. Private downloads are not checksum verified; this is a manual preview, not an approved production export.</p><button disabled={busy} onClick={()=>void browseCloud('projects')}>Browse saved projects</button><label>Saved project<select disabled={busy} value={cloudProject} onChange={e=>void browseCloud('productions',e.target.value)}><option value="">Choose project</option>{projects.map(p=><option key={p.id} value={p.id}>{p.title}</option>)}</select></label><label>Saved production<select disabled={busy||!cloudProject} value={cloudProduction} onChange={e=>void browseCloud('assets',e.target.value)}><option value="">Choose production</option>{productions.map(p=><option key={p.id} value={p.id}>{p.title}</option>)}</select></label>{storyScenes.length>0&&<div><h3>Storyboard timeline</h3><p>Match each saved scene to its video. Scene order and duration come from the saved storyboard. Scenes longer than 15 seconds require manual clip splitting.</p>{storyScenes.map((scene,i)=><label key={i}>Scene {i+1}: {scene.description} ({scene.duration}s)<select disabled={busy} value={assignments[scene.id]??''} onChange={e=>setAssignments(old=>({...old,[scene.id]:e.target.value}))}><option value="">Choose matching video</option>{assets.map((a,j)=><option key={a.id} value={a.id}>Video {j+1} · {a.id.slice(0,8)}</option>)}</select></label>)}<button disabled={busy} onClick={()=>{if(storyScenes.length>100||new Set(storyScenes.map(s=>s.id)).size!==storyScenes.length||storyScenes.some(s=>!Number.isInteger(s.duration)||s.duration<1||s.duration>15||!assets.some(a=>a.id===assignments[s.id]))||storyScenes.reduce((n,s)=>n+s.duration,0)>420){setMessage('Assign every scene and use valid durations of 1–15 seconds, up to 420 seconds total.');return}setCloudScenes(storyScenes.map(s=>assignments[s.id]+' '+s.duration).join('\n'));setMessage('Storyboard timeline populated. Load private cloud scenes to preview.')}}>Populate timeline from storyboard</button><button disabled={busy||!mappingKey} onClick={saveMapping}>Save scene assignments on this browser</button><button disabled={busy||!mappingKey} onClick={()=>{try{localStorage.removeItem(mappingKey);setAssignments({});setCloudScenes('');setFiles([]);setPlan(null);setCloudReview(false);setMessage('Saved browser assignments cleared.')}catch{setMessage('Unable to clear saved assignments')}}}>Clear saved assignments</button></div>}<label>Saved video asset<select disabled={busy||!cloudProduction} value={selectedAsset} onChange={e=>setSelectedAsset(e.target.value)}><option value="">Choose video</option>{assets.map((a,i)=><option key={a.id} value={a.id}>Video {i+1} · {a.id.slice(0,8)} · {a.media_type}</option>)}</select></label><label>Planned seconds<input type="number" min={1} max={15} value={seconds} disabled={busy} onChange={e=>setSeconds(Number(e.target.value))}/></label><button disabled={busy||!selectedAsset||!Number.isInteger(seconds)||seconds<1||seconds>15} onClick={()=>setCloudScenes(s=>[s.trim(),selectedAsset+' '+seconds].filter(Boolean).join('\n'))}>Add video to timeline</button><label>Cloud scene asset IDs and seconds<textarea rows={4} value={cloudScenes} disabled={busy} onChange={e=>setCloudScenes(e.target.value)} placeholder="asset-uuid 5"/></label><button disabled={busy||!cloudProject||!cloudProduction||!cloudScenes.trim()} onClick={loadCloud}>Load private cloud scenes</button></details>{cloudReview&&<p>Cloud media: checksum not verified. Manual preview only.</p>}<label>Import local production manifest<input aria-label="Preview production manifest" type="file" accept=".json,application/json" disabled={busy} onChange={async e=>{const file=e.target.files?.[0];setPlan(null);if(cloudReview)setFiles([]);setCloudReview(false);if(!file)return;try{
+ return <section className="monitorCard"><h2>Render a local video preview</h2><p>Experimental WebM or native MP4 export with optional soundtrack. MP4 requires browser H.264 support (and AAC for soundtracks). Source clip audio is discarded. Select clips in order, or import a local production manifest to use its ordering and planned durations. Keep this tab visible during rendering. No upload or AI provider calls.</p><details><summary>Load saved cloud scenes (experimental)</summary><p>Choose a saved project and production, then add video assets in timeline order. Private downloads are not checksum verified; this is a manual preview, not an approved production export.</p><button disabled={busy} onClick={()=>void browseCloud('projects')}>Browse saved projects</button><label>Saved project<select disabled={busy} value={cloudProject} onChange={e=>void browseCloud('productions',e.target.value)}><option value="">Choose project</option>{projects.map(p=><option key={p.id} value={p.id}>{p.title}</option>)}</select></label><label>Saved production<select disabled={busy||!cloudProject} value={cloudProduction} onChange={e=>void browseCloud('assets',e.target.value)}><option value="">Choose production</option>{productions.map(p=><option key={p.id} value={p.id}>{p.title}</option>)}</select></label>{storyScenes.length>0&&<div><h3>Storyboard timeline</h3><p>For completed clip results supplied by a generation workflow, import a matching cloud results manifest. Split scenes are assembled in clip order. No provider is contacted.</p><button disabled={busy||cloudRevision===null} onClick={downloadClipResultsTemplate}>Download pending clip results template</button><label>Import completed cloud clip results<input type="file" accept=".json,application/json" disabled={busy||cloudRevision===null} onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file)void importClipResults(file)}}/></label><p>Match each saved scene to its video. Scene order and duration come from the saved storyboard. For manual assignments, scenes longer than 15 seconds require clip splitting; the results import supports split scenes.</p>{storyScenes.map((scene,i)=><label key={i}>Scene {i+1}: {scene.description} ({scene.duration}s)<select disabled={busy} value={assignments[scene.id]??''} onChange={e=>setAssignments(old=>({...old,[scene.id]:e.target.value}))}><option value="">Choose matching video</option>{assets.map((a,j)=><option key={a.id} value={a.id}>Video {j+1} · {a.id.slice(0,8)}</option>)}</select></label>)}<button disabled={busy} onClick={()=>{if(storyScenes.length>100||new Set(storyScenes.map(s=>s.id)).size!==storyScenes.length||storyScenes.some(s=>!Number.isInteger(s.duration)||s.duration<1||s.duration>15||!assets.some(a=>a.id===assignments[s.id]))||storyScenes.reduce((n,s)=>n+s.duration,0)>420){setMessage('Assign every scene and use valid durations of 1–15 seconds, up to 420 seconds total.');return}setCloudScenes(storyScenes.map(s=>assignments[s.id]+' '+s.duration).join('\n'));setMessage('Storyboard timeline populated. Load private cloud scenes to preview.')}}>Populate timeline from storyboard</button><p>Cloud assignment saves advance the storyboard revision. Refresh planning reviews before future generation.</p><button disabled={busy||cloudRevision===null} onClick={()=>void syncMapping()}>Save scene assignments to cloud</button>{hasCloudMapping?<button disabled={busy||cloudRevision===null} onClick={()=>void syncMapping(true)}>Clear cloud assignments on all devices</button>:<><button disabled={busy||!mappingKey} onClick={saveMapping}>Save scene assignments on this browser</button><button disabled={busy||!mappingKey} onClick={()=>{try{localStorage.removeItem(mappingKey);setAssignments({});setCloudScenes('');if(cloudReview){setFiles([]);setPlan(null);setCloudReview(false)}setMessage('Saved browser assignments cleared.')}catch{setMessage('Unable to clear saved assignments')}}}>Clear saved browser assignments</button></>}</div>}<label>Saved video asset<select disabled={busy||!cloudProduction} value={selectedAsset} onChange={e=>setSelectedAsset(e.target.value)}><option value="">Choose video</option>{assets.map((a,i)=><option key={a.id} value={a.id}>Video {i+1} · {a.id.slice(0,8)} · {a.media_type}</option>)}</select></label><label>Planned seconds<input type="number" min={1} max={15} value={seconds} disabled={busy} onChange={e=>setSeconds(Number(e.target.value))}/></label><button disabled={busy||!selectedAsset||!Number.isInteger(seconds)||seconds<1||seconds>15} onClick={()=>setCloudScenes(s=>[s.trim(),selectedAsset+' '+seconds].filter(Boolean).join('\n'))}>Add video to timeline</button><label>Cloud scene asset IDs and seconds<textarea rows={4} value={cloudScenes} disabled={busy} onChange={e=>setCloudScenes(e.target.value)} placeholder="asset-uuid 5"/></label><button disabled={busy||!cloudProject||!cloudProduction||!cloudScenes.trim()} onClick={loadCloud}>Load private cloud scenes</button></details>{cloudReview&&<p>Cloud media: checksum not verified. Manual preview only.</p>}<label>Import local production manifest<input aria-label="Preview production manifest" type="file" accept=".json,application/json" disabled={busy} onChange={async e=>{const file=e.target.files?.[0];setPlan(null);if(cloudReview)setFiles([]);setCloudReview(false);if(!file)return;try{
  if(file.size>1000000)throw Error('Manifest too large');
  const data=JSON.parse(await file.text());
  if(!Array.isArray(data.scenes)||!Array.isArray(data.results)||!data.assets||data.scenes.length<1||data.scenes.length>100||data.results.length!==data.scenes.length)throw Error('Expected a local manifest with one completed clip per scene');
