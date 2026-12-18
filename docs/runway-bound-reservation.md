@@ -1,0 +1,10 @@
+# Bound Runway clip reservation
+
+Phase 150 adds a real internal reservation adapter plus a review-only SQL transaction. It is not exposed as an application endpoint and is not enabled in production.
+
+1. A future trusted server caller must independently authenticate the owner, display the exact clip, quote ID and USD maximum, collect the separate explicit paid-clip confirmation, and resolve the corresponding independently verified per-job quote using server-controlled evidence. A planning review or price reference is not a paid approval.
+2. The adapter reloads the saved owner project and production, verifies kind, fixed budget, revisions, approved scenes, exact revision-bound clip identity and private starting image bytes. It compares the server-resolved quote against the selected clip, model, duration, resolution, image, prompt, revision, amount and expiry. It requires independently verified provider idempotency and maximum-charge guarantees.
+3. The private transaction locks the project and production, compares full snapshots again, validates clip position, image registration and quote expiry, and checks the remaining $5/$20 production cap. It reserves via the existing atomic queue function and stores the original paid approval with snapshot digests in a service-only table. Exact repeated requests return the original job; different approval for the same key fails. Any uncertain response requires ledger reconciliation, not automatic retry.
+4. A future submission worker must reload and verify the persisted paid approval, current snapshots, lease, quote, private starting image and provider guarantees immediately before submission. It must not infer paid authority from the job key or the old reviewed-only record.
+
+No live provider calls, production migrations, actual reservations or charges have been made. The Phase 150 SQL file is a review patch in the existing repository convention, not a deployed migration. Test first on disposable Postgres using the existing phases 9, 11, 22 and 107 (and appropriate service-role grants). Existing untagged jobs and earlier planning reviews are not upgraded to paid approval.
