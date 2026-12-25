@@ -61,6 +61,15 @@ for(const mode of ['auto','approval'])test(mode+' advances one exact reservation
   }}};
  assert.equal((await advanceProduction({...args,contract:null})).state,'provider_blocked');
  assert.equal((await advanceProduction({...args,readConsent:async()=>null})).state,mode==='auto'?'production_permission':'clip_approval');
+ if(mode==='auto'){
+   rows.push({idempotency_key:'earlier-cut',status:'completed',max_charge_cents:100,actual_charge_cents:1});
+   assert.equal((await advanceProduction(args)).state,'budget_exhausted');
+   assert.equal(rows.length,1);
+   rows.pop();
+   const duplicate={...consent,clips:[clips[0],{...clips[1],quoteId:clips[0].quoteId}]};
+   await assert.rejects(advanceProduction({...args,readConsent:async()=>duplicate}),/Distinct/);
+   assert.equal(rows.length,0);
+ }
  assert.equal((await advanceProduction(args)).status,'reserved_only');
  assert.equal((await advanceProduction(args)).state,'waiting');
  rows[0].status='needs_reconciliation';
