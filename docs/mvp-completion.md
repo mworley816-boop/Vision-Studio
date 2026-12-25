@@ -13,3 +13,11 @@ Consolidated acceptance criteria, rather than adding a new planning phase for ea
 ## Current limitations
 
 The internal reservation and submission state machine is not a live provider adapter. Exact clip review is read-only, returns no quote, and intentionally cannot reserve or authorize a paid job. A browser rehearsal is silent, uses image placeholders when references are unavailable, and runs in real time in a visible tab. The existing render workspace assembles local video clips and optional user-provided soundtrack. Do not describe the MVP as a working AI generator until real provider delivery and the complete authorized paid flow have been verified. No production database migration, generation flag, paid provider request, or payment is activated by this change.
+
+## Production progress and dispatch
+
+Loading a saved session reads all paid jobs for that production through owner RLS. The console shows settled spend, outstanding reservations and current clip status. A truncated ledger fails closed. Reload after settlement to refresh.
+
+The internal advanceProduction function consumes trusted consent records. Automatic mode requires a single decision covering the entire ordered set of quoted clips. Approval mode requires a separate decision for the next slot. Each invocation can reserve one slot only. The database rechecks the cap under lock. Outstanding jobs pause advancement until settlement. Completed jobs still require output verification before assembly.
+
+There is no public dispatch route. A trusted consent store, verified quote source, private database transport, settlement event handler and provider adapter are still required for live operation. The Runway API reference lists the model. Its deletion guidance does not establish idempotent task creation or a binding charge ceiling. Never reuse a rehearsal decision as payment consent.

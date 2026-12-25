@@ -36,3 +36,47 @@ test('stale revisions, clip substitution, invalid reference bytes and concurrent
   await assert.rejects(preparePaidClipReview(client,{...input,projectRevision:3,productionRevision:6,clipIndex:1,clipBinding:session.clips[1].clipBinding,resolution:'480p',...patch.request}));
  }
 });
+
+import {advanceProduction} from '../lib/cloud/advance-production.mjs';
+import {readProductionProgress} from '../lib/cloud/production-progress.mjs';
+
+for(const mode of ['auto','approval'])test(mode+' advances one exact reservation per settlement without live generation',async()=>{
+ const {client,input}=fixture({productionPatch:{mode}});
+ const rows=[],from=client.from;
+ client.from=table=>table==='studio_paid_jobs'?{select:()=>({eq:()=>({data:rows,count:rows.length})})}:from(table);
+ const session=await loadProductionSession(client,input);
+ const clips=[];
+ for(const slot of session.clips){
+   const review=await preparePaidClipReview(client,{...input,projectRevision:3,productionRevision:6,clipIndex:slot.clipIndex,clipBinding:slot.clipBinding,resolution:'480p'});
+   clips.push({...review,prompt:review.description,maximumCostCents:250,quoteId:'test-quote-'+slot.clipIndex});
+ }
+ const expiresAt=new Date(Date.now()+60000).toISOString();
+ const consent={confirmed:true,decision:mode==='auto'?'approve_paid_production':'approve_paid_clip',projectRevision:3,productionRevision:6,expiresAt,clips:mode==='auto'?clips:[clips[0]]};
+ const args={client,input,readConsent:async()=>consent,contract:{provider:'runway',verifiedIdempotency:true,verifiedMaximumCharge:true,verifiedExactImageDelivery:true},
+  resolveVerifiedQuote:async({clip})=>({...clips[clip.clipIndex],verified:true,kind:'music',provider:'runway',priceCents:250,currency:'USD',expiresAt}),
+  db:{async callInternal(name,{p_approval:a}){
+    assert.equal(name,'reserve_bound_runway_clip');
+    rows.push({idempotency_key:a.clipBinding,status:'queued',max_charge_cents:a.maximumCostCents,actual_charge_cents:null});
+    return {data:id(8+rows.length)};
+  }}};
+ assert.equal((await advanceProduction({...args,contract:null})).state,'provider_blocked');
+ assert.equal((await advanceProduction({...args,readConsent:async()=>null})).state,mode==='auto'?'production_permission':'clip_approval');
+ assert.equal((await advanceProduction(args)).status,'reserved_only');
+ assert.equal((await advanceProduction(args)).state,'waiting');
+ rows[0].status='needs_reconciliation';
+ assert.equal((await advanceProduction(args)).state,'reconcile');
+ rows[0].status='completed';
+ assert.equal((await advanceProduction(args)).state,'reconcile');
+ rows[0].actual_charge_cents=250;
+ if(mode==='approval'){
+   await assert.rejects(advanceProduction(args),/permission/);
+   consent.clips=[clips[1]];
+ }
+ assert.equal((await advanceProduction(args)).clipIndex,1);
+ assert.equal((await readProductionProgress(client,session)).remaining,0);
+ assert.equal(rows.length,2);
+ rows[1].status='completed';rows[1].actual_charge_cents=250;
+ assert.equal((await advanceProduction(args)).state,'verify_outputs');
+ rows.push({...rows[0],idempotency_key:'old-revision'});
+ assert.equal((await advanceProduction(args)).state,'reconcile');
+});

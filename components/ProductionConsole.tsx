@@ -4,8 +4,27 @@ import {browserClient} from '../lib/cloud/browser';
 import {requireStudioOwner} from '../lib/cloud/owner-access.mjs';
 import type {ProductionSession,PaidClipReview} from '../lib/cloud/production-session.mjs';
 import {ProductionRehearsal} from './ProductionRehearsal';
+import type {ProductionProgress} from '../lib/cloud/production-progress.mjs';
+const guidance={
+ reconcile:'Resolve the ledger or failed clip before continuing.',
+ waiting:'Waiting for reserved work to settle.',
+ verify_outputs:'Verify completed clips before assembly.',
+ budget_exhausted:'The production has reached its spending cap.',
+ review_storyboard:'Approve and save all scene references first.',
+ production_permission:'Automatic mode requires permission for the full quoted production.',
+ clip_approval:'Approval mode requires a separate decision for each quoted clip.'
+};
+function Ledger({progress:p}:{progress:ProductionProgress}){
+ const usd=(c:number)=>'$'+(c/100).toFixed(2);
+ return <section><h3>Production budget</h3>
+  <p>{usd(p.spent)} spent · {usd(p.held)} reserved · {usd(p.remaining)} remaining across all revisions</p>
+  <p>{guidance[p.state]} Paid generation is disabled.</p>
+  <details><summary>Clip status · {p.clips.filter(s=>s==='completed').length} of {p.clips.length} completed</summary>
+   <ol>{p.clips.map((status,i)=><li key={i}>Clip {i+1} · {status.replaceAll('_',' ')}</li>)}</ol>
+  </details></section>;
+}
 export function ProductionConsole({projectId,productionId}:{projectId:string;productionId:string}){
- const [split,setSplit]=useState(10),[session,setSession]=useState<ProductionSession|null>(null),[busy,setBusy]=useState(false),[message,setMessage]=useState('');
+ const [split,setSplit]=useState(10),[session,setSession]=useState<(ProductionSession & {progress:ProductionProgress})|null>(null),[busy,setBusy]=useState(false),[message,setMessage]=useState('');
  const [clipIndex,setClipIndex]=useState(0),[resolution,setResolution]=useState<'480p'|'720p'>('480p'),[review,setReview]=useState<PaidClipReview|null>(null);
  async function request(body:Record<string,unknown>){
   const res=await fetch('/api/production-session',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(60000),body:JSON.stringify({projectId,productionId,maximumClipSeconds:split,...body})});
@@ -42,6 +61,7 @@ export function ProductionConsole({projectId,productionId}:{projectId:string;pro
  <label>Maximum clip length<select disabled={busy} value={split} onChange={e=>{setSplit(Number(e.target.value));setSession(null);setReview(null);setMessage('')}}><option value={5}>5 seconds</option><option value={10}>10 seconds</option><option value={15}>15 seconds</option></select></label>
  <button disabled={busy} onClick={()=>void load()}>{busy?'Checking…':'Load saved production · No charge'}</button><p role="status">{message}</p>
  {session&&<><p><strong>{session.title}</strong> · saved storyboard revision {session.productionRevision} · {session.totalSeconds} seconds · USD {(session.budgetCapCents/100).toFixed(2)} cap</p>
+ <Ledger progress={session.progress}/>
  <ProductionRehearsal key={session.productionId+':'+session.productionRevision+':'+session.maximumClipSeconds} input={session} initialMode={session.mode} loadImage={loadImage}/>
  <details><summary>Future paid clip approval</summary><p>Review only. A quote and independent provider billing and submission guarantees must be verified before paid approval becomes available. A rehearsal or review does not authorize spending.</p>
  {!session.paidSceneReady?<p>Approve and save all scene references in the storyboard, then reload the saved production.</p>:<><label>Clip<select disabled={busy} value={clipIndex} onChange={e=>{setClipIndex(Number(e.target.value));setReview(null)}}>{session.clips.map(c=><option key={c.clipIndex} value={c.clipIndex}>Clip {c.clipIndex+1} · {c.durationSeconds}s — {c.description.slice(0,100)}</option>)}</select></label>

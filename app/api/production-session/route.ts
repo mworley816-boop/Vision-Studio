@@ -2,6 +2,7 @@ import {NextResponse} from 'next/server';
 import {cookies} from 'next/headers';
 import {createServerClient} from '@supabase/ssr';
 import {loadProductionSession,preparePaidClipReview} from '../../../lib/cloud/production-session.mjs';
+import {readProductionProgress} from '../../../lib/cloud/production-progress.mjs';
 export const dynamic='force-dynamic';
 const headers={'Cache-Control':'private, no-store'};
 export async function POST(request:Request){
@@ -15,6 +16,10 @@ export async function POST(request:Request){
   const client=createServerClient(url,key,{cookies:{getAll(){return jar.getAll()},setAll(){}}});
   const common={projectId:b.projectId,productionId:b.productionId,maximumClipSeconds:b.maximumClipSeconds};
   const data=b.action==='load'?await loadProductionSession(client,common):await preparePaidClipReview(client,{...common,projectRevision:b.projectRevision,productionRevision:b.productionRevision,clipIndex:b.clipIndex,clipBinding:b.clipBinding,resolution:b.resolution});
+  if(data.status==='saved_production_session'){
+    const progress=await readProductionProgress(client,data);
+    return NextResponse.json({...data,progress},{headers});
+  }
   return NextResponse.json(data,{headers});
  }catch{return NextResponse.json({error:'Session unavailable. Verify owner access, save valid scenes (1–30 seconds each), and reload. Paid clip review requires current scene approvals and private reference images.'},{status:409,headers});}
 }
