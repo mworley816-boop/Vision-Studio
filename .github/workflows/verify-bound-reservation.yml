@@ -31,4 +31,4 @@ jobs:
           PGPASSWORD: local_fixture_only
         run: |
           command -v psql || (sudo apt-get update && sudo apt-get install -y postgresql-client)
-          psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 5432 -U postgres -d vision_fixture -f supabase/phase150-bound-reservation-disposable-test.sql
+          psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 5432 -U postgres -d vision_fixture -f supabase/phase151-bound-worker-disposable-test.sql

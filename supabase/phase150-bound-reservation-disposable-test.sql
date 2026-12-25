@@ -33,7 +33,7 @@ declare
  p uuid='00000000-0000-4000-8000-000000000003'; story jsonb; bible jsonb='{}'; a jsonb; q jsonb; prior uuid; replay uuid; second uuid; patch jsonb; blocked boolean;
 begin
  select storyboard into story from public.studio_productions where id=p;
- a=jsonb_build_object('decision','approve_paid_clip','ownerId','00000000-0000-4000-8000-000000000001','projectId','00000000-0000-4000-8000-000000000002','productionId',p,'projectRevision',3,'productionRevision',6,'maximumClipSeconds',5,'clipIndex',0,'sceneId','s1','sceneOffsetSeconds',0,'durationSeconds',5,'clipBinding','vision-clip-v1:'||repeat('a',64)||':0','prompt','Scene one','referenceAssetId','00000000-0000-4000-8000-000000000004','resolution','480p','model','grok_imagine_1_5_lite','quoteId','quote-0001','currency','USD','maximumCostCents',300,'expiresAt',clock_timestamp()+interval '1 hour');
+ a=jsonb_build_object('decision','approve_paid_clip','ownerId','00000000-0000-4000-8000-000000000001','projectId','00000000-0000-4000-8000-000000000002','productionId',p,'projectRevision',3,'productionRevision',6,'maximumClipSeconds',5,'clipIndex',0,'sceneId','s1','sceneOffsetSeconds',0,'durationSeconds',5,'clipBinding','vision-clip-v1:'||repeat('a',64)||':0','prompt','Scene one','referenceAssetId','00000000-0000-4000-8000-000000000004','referenceSha256',repeat('b',64),'resolution','480p','model','grok_imagine_1_5_lite','quoteId','quote-0001','currency','USD','maximumCostCents',300,'expiresAt',clock_timestamp()+interval '1 hour');
  prior=studio_internal.reserve_bound_runway_clip(a,bible,story);
  replay=studio_internal.reserve_bound_runway_clip(a,bible,story);
  if prior is null or prior is distinct from replay then raise exception 'Idempotent reservation failed'; end if;

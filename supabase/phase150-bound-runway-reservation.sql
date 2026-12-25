@@ -21,7 +21,7 @@ declare
  v_db_bible jsonb; v_db_story jsonb; v_scene jsonb; v_position bigint; v_expected_index bigint; v_used bigint;
  v_bible_digest text; v_story_digest text; v_prior jsonb;
 begin
- if p_approval is null or jsonb_typeof(p_approval) is distinct from 'object' or p_approval->>'decision' is distinct from 'approve_paid_clip' or p_approval->>'currency' is distinct from 'USD' or p_approval->>'model' is distinct from 'grok_imagine_1_5_lite' or coalesce(p_approval->>'resolution','') not in ('480p','720p') or length(coalesce(p_approval->>'quoteId','')) not between 8 and 200 then raise exception 'Invalid paid clip approval'; end if;
+ if p_approval is null or jsonb_typeof(p_approval) is distinct from 'object' or p_approval->>'decision' is distinct from 'approve_paid_clip' or p_approval->>'currency' is distinct from 'USD' or p_approval->>'model' is distinct from 'grok_imagine_1_5_lite' or coalesce(p_approval->>'resolution','') not in ('480p','720p') or coalesce(p_approval->>'referenceSha256','') !~ '^[a-f0-9]{64}$' or length(coalesce(p_approval->>'quoteId','')) not between 8 and 200 then raise exception 'Invalid paid clip approval'; end if;
  v_owner=(p_approval->>'ownerId')::uuid; v_project=(p_approval->>'projectId')::uuid; v_production=(p_approval->>'productionId')::uuid;
  v_project_rev=(p_approval->>'projectRevision')::integer; v_production_rev=(p_approval->>'productionRevision')::integer;
  v_split=(p_approval->>'maximumClipSeconds')::integer; v_index=(p_approval->>'clipIndex')::integer;
