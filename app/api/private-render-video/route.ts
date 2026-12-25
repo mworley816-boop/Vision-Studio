@@ -14,6 +14,6 @@ export async function GET(request:Request){
   const jar=await cookies();
   const client=createServerClient(url,key,{cookies:{getAll(){return jar.getAll()},setAll(){}}});
   const result=await downloadOwnerVideo(client,{projectId:params.get('projectId'),productionId:params.get('productionId'),assetId:params.get('assetId')});
-  return new Response(result.blob,{headers:{...headers,'Content-Type':result.mimeType,'Content-Disposition':'attachment','X-Vision-Checksum-Verified':'false'}});
+  return new Response(result.blob,{headers:{...headers,'Content-Type':result.mimeType,'Content-Disposition':'attachment','X-Vision-Checksum-Verified':String(result.checksumVerified)}});
  }catch{return NextResponse.json({error:'Private video unavailable'},{status:403,headers});}
 }

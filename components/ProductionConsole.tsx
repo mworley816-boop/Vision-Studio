@@ -10,7 +10,8 @@ import type {ProductionProgress} from '../lib/cloud/production-progress.mjs';
 const guidance={
  reconcile:'Resolve the ledger or failed clip before continuing.',
  waiting:'Waiting for reserved work to settle.',
- verify_outputs:'Verify completed clips before assembly.',
+ archive_required:'A settled clip still needs a verified private copy. Further generation is paused.',
+ verify_outputs:'All clips have verified private copies. Open Render to assemble them.',
  budget_exhausted:'The production has reached its spending cap.',
  review_storyboard:'Approve and save all scene references first.',
  production_permission:'Automatic mode requires permission for the full quoted production.',
@@ -33,6 +34,7 @@ function Ledger({session}:{session:ProductionSession & {progress:ProductionProgr
    })}
    <p>One attempt and one starting image per clip. Excludes taxes, retries, audio and other assets. <a href="https://docs.dev.runwayml.com/guides/pricing/" target="_blank" rel="noreferrer">Published rates</a> do not guarantee a maximum charge.</p>
   </div>}
+  {p.state==='verify_outputs'&&<a href="/render">Open Render</a>}
   <details><summary>Clip status · {p.clips.filter(s=>s==='completed').length} of {p.clips.length} completed</summary>
    <ol>{p.clips.map((status,i)=><li key={i}>Clip {i+1} · {status.replaceAll('_',' ')}</li>)}</ol>
   </details></section>;

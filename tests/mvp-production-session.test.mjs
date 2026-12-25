@@ -77,6 +77,9 @@ for(const mode of ['auto','approval'])test(mode+' advances one exact reservation
  rows[0].status='completed';
  assert.equal((await advanceProduction(args)).state,'reconcile');
  rows[0].actual_charge_cents=250;
+ assert.equal((await advanceProduction(args)).state,'archive_required');
+ assert.equal(rows.length,1);
+ rows[0].runway_output_sha256='a'.repeat(64);
  if(mode==='approval'){
    await assert.rejects(advanceProduction(args),/permission/);
    consent.clips=[clips[1]];
@@ -85,6 +88,8 @@ for(const mode of ['auto','approval'])test(mode+' advances one exact reservation
  assert.equal((await readProductionProgress(client,session)).remaining,0);
  assert.equal(rows.length,2);
  rows[1].status='completed';rows[1].actual_charge_cents=250;
+ assert.equal((await advanceProduction(args)).state,'archive_required');
+ rows[1].runway_output_sha256='b'.repeat(64);
  assert.equal((await advanceProduction(args)).state,'verify_outputs');
  rows.push({...rows[0],idempotency_key:'old-revision'});
  assert.equal((await advanceProduction(args)).state,'reconcile');

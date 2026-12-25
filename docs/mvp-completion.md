@@ -21,3 +21,13 @@ Loading a saved session reads all paid jobs for that production through owner RL
 The internal advanceProduction function consumes trusted consent records. Automatic mode requires a single decision covering the entire ordered set of quoted clips. Approval mode requires a separate decision for the next slot. Each invocation can reserve one slot only. The database rechecks the cap under lock. Outstanding jobs pause advancement until settlement. Completed jobs still require output verification before assembly.
 
 There is no public dispatch route. A trusted consent store, verified quote source, private database transport, settlement event handler and provider adapter are still required for live operation. The Runway API reference lists the model. Its deletion guidance does not establish idempotent task creation or a binding charge ceiling. Never reuse a rehearsal decision as payment consent.
+
+## Settlement, archive and final render
+
+The internal processRunwayResult handler checks the recorded task with a read-only GET. A trusted billing verifier must authenticate the final USD receipt independently and bind it to the task, quote, job, production, clip and outcome. It must never accept a browser-supplied verification flag. Task success, failure, credit balance changes and list prices alone cannot establish a bill. No live billing verifier is configured.
+
+The private settle_bound_runway_job transaction locks production before job, records a unique receipt and settles exactly once. A failed generation can still incur a verified charge. On a database timeout, inspect the ledger before doing anything else. Never resubmit the generation. A successful settlement with an unavailable output requires archive retrieval only. Further reservations pause until the private copy is verified. A previously verified copy can be reused without contacting Runway.
+
+On a private Node host with FFmpeg and FFprobe, renderArchivedProduction in scripts/render-archived-production.mjs takes an authenticated owner client, input containing projectId, productionId and maximumClipSeconds, and a new local MP4 output path. It rechecks the snapshot, uses only verified current clips, and produces silent video. The browser renderer supports adding owner-provided audio. The private renderer is not a Cloudflare Worker or a public endpoint. Run node --test tests/archived-production.integration.mjs to test assembly with synthetic video.
+
+The deployed database supports private reservations, worker transitions, settlement and archive checksums. No scheduler, live generation transport, authorization store or billing receipt verifier is active. The worker and final render paths have been exercised with fixtures.
