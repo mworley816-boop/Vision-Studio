@@ -231,8 +231,13 @@ export default function BrowserRender(){
     if(cancel.current)throw Error('Cancelled');
     await load(clips[i]);setMessage('Rendering clip '+(i+1)+' of '+clips.length);
     const draw=()=>{ctx.fillStyle='black';ctx.fillRect(0,0,1280,720);const scale=Math.min(1280/video.videoWidth,720/video.videoHeight);const w=video.videoWidth*scale,h=video.videoHeight*scale;ctx.drawImage(video,(1280-w)/2,(720-h)/2,w,h);captureTrack.requestFrame()};
-    draw();await video.play();if(rec.state==='inactive')rec.start(1000);else rec.resume();if(audio)await audio.play();
-    await new Promise<void>((ok,fail)=>{let frame=0;let lastDraw=-Infinity;const start=performance.now();const tick=()=>{if(cancel.current||rec.state==='inactive'||performance.now()-start>(video.duration+30)*1000){cancelAnimationFrame(frame);fail(Error('Rendering interrupted'));return}if(video.ended||video.currentTime>=durations[i]){video.pause();ok();return}const now=performance.now();if(now-lastDraw>=30){draw();lastDraw=now}frame=requestAnimationFrame(tick)};tick()});
+    await video.play();if(rec.state==='inactive')rec.start(1000);else rec.resume();draw();if(audio)await audio.play();
+    await new Promise<void>((ok,fail)=>{let frame=0;let lastDraw=-Infinity;const start=performance.now();const tick=()=>{if(cancel.current||rec.state==='inactive'||performance.now()-start>(video.duration+30)*1000){cancelAnimationFrame(frame);fail(Error('Rendering interrupted'));return}if(video.ended||video.currentTime>=durations[i]){
+      video.pause();
+      // A short source may reach its end before the recorder has captured
+      // its full interval. Keep sampling the last frame until that boundary.
+      if(performance.now()-start>=durations[i]*1000){draw();ok();return}
+    }const now=performance.now();if(now-lastDraw>=30){draw();lastDraw=now}frame=requestAnimationFrame(tick)};tick()});
     audio?.pause();rec.pause();
    }
    rec.stop();const blob=await finished;if(!blob.size)throw Error('Empty recording');

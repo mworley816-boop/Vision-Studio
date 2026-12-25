@@ -1,0 +1,5 @@
+'use client';
+import Link from 'next/link';
+import {ProductionRehearsal} from '../../components/ProductionRehearsal';
+const sample={title:'Vision Studio timing demonstration',kind:'music' as const,budgetCapCents:500,totalSeconds:4,clips:[{clipIndex:0,description:'Opening — a soft golden light rises over a quiet landscape.',durationSeconds:2,referenceAssetId:null},{clipIndex:1,description:'Closing — the light fades into a calm evening sky.',durationSeconds:2,referenceAssetId:null}],generationEnabled:false as const,providerCalled:false as const,jobCreated:false as const,paymentAuthorized:false as const};
+export default function RehearsalPage(){return <main className="monitorShell"><div className="monitorTop"><Link href="/cloud">← Cloud workspace</Link><span>LOCAL DEMONSTRATION</span></div><h1>Production <em>Rehearsal</em></h1><p>Try both production modes with a four-second sample storyboard. This example is silent, uses only local slide placeholders, and needs no login or API key. Open a saved production in your private cloud workspace for your own storyboard.</p><ProductionRehearsal input={sample}/></main>}

@@ -127,6 +127,7 @@ jobs:
           fi
           python browser-tests/test_next_dashboard.py
           python browser-tests/test_render_export.py
+          python browser-tests/test_storyboard_rehearsal.py
           python browser-tests/test_full_render_export.py
       - name: Upload dashboard browser diagnostics
         if: always()
