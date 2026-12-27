@@ -85,7 +85,7 @@ export function DeviceStudio({session,loadImage}:Props){
    {mode!=='voice'&&<label>Length<select value={seconds} onChange={e=>setSeconds(Number(e.target.value))}>
     {[1,2,3,4,5].map(s=><option value={s} key={s}>{s} {s===1?'second':'seconds'}</option>)}
    </select>{mode==='motion'&&line.trim()&&<small>The video extends to fit your narration.</small>}</label>}
-   {mode!=='wan'&&<p className="modelNote">First use downloads {mode==='voice'?'Kokoro voice':line.trim()?'Depth Anything and Kokoro':'Depth Anything'} model files from Hugging Face. Use Wi-Fi. Your text and image stay on this device during inference.</p>}
+   {mode!=='wan'&&<p className="modelNote">First use downloads {mode==='voice'?'Kokoro voice':line.trim()?'Depth Anything and Kokoro':'Depth Anything'} files from Vision Studio ({mode==='voice'?'about 115 MB':line.trim()?'about 145 MB':'about 50 MB'}). Use Wi-Fi. Your text and image stay on this device during inference.</p>}
    <button type="button" className="goldAction" onClick={()=>void run()} disabled={mode==='motion'?!file&&!clip?.referenceAssetId:mode==='voice'?!line.trim():!prompt.trim()||prompt.length>1000}>
     {busy?'Working…':mode==='voice'?'Generate voice':mode==='motion'?'Create motion video':'Generate with local Wan'}
    </button>

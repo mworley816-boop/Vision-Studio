@@ -30,7 +30,8 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as playwright
             page.get_by_role("button", name="Create motion video").click()
         download = page.get_by_role("link",name="Download "+format_name)
         try:
-            expect(download).to_be_visible(timeout=260000)
+            expect(download.or_(page.get_by_text('Could not run the',exact=False))).to_be_visible(timeout=300000)
+            expect(download).to_be_visible(timeout=1000)
         except AssertionError:
             print(page.locator('body').inner_text(),flush=True)
             raise
@@ -52,4 +53,5 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as playwright
         print("PASS",format_name,types,path.stat().st_size,flush=True)
     assert not any(host and ('runwayml.com' in host or path.endswith('/prompt')) for _,host,path in requests)
     assert not any(method=='POST' and host!=urlparse(url).hostname for method,host,_ in requests)
+    assert not any(host and 'huggingface.co' in host for _,host,_ in requests)
     browser.close()
