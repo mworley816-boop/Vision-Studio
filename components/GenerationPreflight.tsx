@@ -315,11 +315,13 @@ export function GenerationPreflight({projectId,productionId}:{projectId:string;p
   finally{setSavingReview(false)}
  }
  return <section className="cloud-media" aria-label="Server production readiness" style={{marginTop:16}}>
-  <h2>Production readiness · Server check</h2>
+  <details style={{marginTop:12,padding:12,border:'1px solid #856b87',borderRadius:10}}><summary style={{cursor:'pointer',fontWeight:600}}>Runway API connection · No charge</summary><p className="muted">Checks the server-configured Runway credentials using an authenticated read-only request. Only enrolled studio owners can run this. Never paste your API key into this page.</p><button type="button" className="smallAction" disabled={runwayConnectionLoading} onClick={inspectRunwayConnection}>{runwayConnectionLoading?'Checking…':'Check Runway connection · No charge'}</button>{runwayConnectionMessage&&<p role="status">{runwayConnectionMessage}</p>}<p className="muted">Connection success does not verify pricing or authorize video generation.</p></details>
+  <h2>Check saved scenes</h2>
   <p className="muted">Verify the saved storyboard and visual references on the server. Save any changes before checking.</p>
   <button type="button" className="smallAction" disabled={loading} onClick={check}>{loading?'Checking saved production…':'Check production readiness'}</button>
   <button type="button" className="smallAction" onClick={loadHistory} disabled={savingReview}>View saved review history</button>
   {historyMessage&&<p className="muted" role="status">{historyMessage}</p>}{reviewHistory.length>0&&<div><h3>Saved approval reviews</h3><ul>{reviewHistory.map(r=><li key={r.id}>{new Date(r.created_at).toLocaleString()} · Maximum ${(r.maximum_cost_cents/100).toFixed(2)} · Bible {r.project_revision} · Storyboard {r.production_revision} · Review only</li>)}</ul></div>}
+  <details className="focusFold"><summary>Advanced checks and cost calculators</summary>
   <button type="button" className="smallAction" onClick={checkAuthorizationReadiness}>Check Phase 13 planning readiness · No charge</button>
   {authorizationMessage&&<p role="status">{authorizationMessage}</p>}
   <button type="button" className="smallAction" onClick={inspectJobDraft}>Inspect Phase 14 job draft · No charge</button>
@@ -327,7 +329,6 @@ export function GenerationPreflight({projectId,productionId}:{projectId:string;p
   <button type="button" className="smallAction" onClick={inspectProviderPricing}>Inspect Phase 15 provider pricing · No charge</button>
   {quoteMessage&&<p role="status">{quoteMessage}</p>}
   <details style={{marginTop:12,padding:12,border:'1px solid #856b87',borderRadius:10}}><summary style={{cursor:'pointer',fontWeight:600}}>Provider setup requirements · No charge</summary><p className="muted">These are the remaining prerequisites for evaluating real generation pricing. This panel does not validate a provider or enable generation.</p><ol><li>Choose a video-generation provider and exact model that supports the planned clips.</li><li>Configure provider credentials privately on the server. Never paste API keys into the storyboard or GitHub issues.</li><li>Obtain a trustworthy, current price quote with currency, units, provider/model identity and expiration.</li><li>Calculate total expected clip, retry, image, audio and other costs against the saved $5 music-video or $20 episode hard cap.</li><li>Verify quote and credentials server-side, then review a separate explicit approval before any paid job can be submitted.</li></ol><p className="muted">Current status: pricing and provider execution are blocked. A planning acknowledgment is not spending authorization.</p></details>
-  <details style={{marginTop:12,padding:12,border:'1px solid #856b87',borderRadius:10}}><summary style={{cursor:'pointer',fontWeight:600}}>Runway API connection · No charge</summary><p className="muted">Checks the server-configured Runway credentials using an authenticated read-only request. Only enrolled studio owners can run this. Never paste your API key into this page.</p><button type="button" className="smallAction" disabled={runwayConnectionLoading} onClick={inspectRunwayConnection}>{runwayConnectionLoading?'Checking…':'Check Runway connection · No charge'}</button>{runwayConnectionMessage&&<p role="status">{runwayConnectionMessage}</p>}<p className="muted">Connection success does not verify pricing or authorize video generation.</p></details>
   <details style={{marginTop:12,padding:12,border:'1px solid #856b87',borderRadius:10}}><summary style={{cursor:'pointer',fontWeight:600}}>Runway budget calculator · No charge</summary>
    <p className="muted">Manual hypothetical pricing only; Runway's actual model rates and your real account balance are NOT verified. This cannot generate video or authorize payment.</p>
    <label style={{display:'block',marginTop:8}}>Production type <select value={runwayQuote.kind} onChange={e=>setRunwayQuote(v=>({...v,kind:e.target.value as 'music'|'episode'}))}><option value="music">Music video · $5 cap</option><option value="episode">Episode · $20 cap</option></select></label>
@@ -385,6 +386,7 @@ export function GenerationPreflight({projectId,productionId}:{projectId:string;p
    <button type="button" className="smallAction" disabled={budgetLoading} onClick={inspectFullBudget}>{budgetLoading?'Checking server budget…':'Preview Phase 26 full budget · No charge'}</button>
    {budgetMessage&&<p role="status">{budgetMessage}</p>}
    </div>
+  </details>
   {error&&<p role="alert">{error}</p>}
   {result&&<div role="status" style={{marginTop:12}}>
    <strong>{result.ready?'Ready for future generation setup':'Not ready for generation'}</strong>
