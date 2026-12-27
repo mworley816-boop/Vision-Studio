@@ -41,7 +41,7 @@ function Ledger({session}:{session:ProductionSession & {progress:ProductionProgr
   </details></section>;
 }
 export function ProductionConsole({projectId,productionId}:{projectId:string;productionId:string}){
- const [split,setSplit]=useState(10),[session,setSession]=useState<(ProductionSession & {progress:ProductionProgress})|null>(null),[busy,setBusy]=useState(false),[message,setMessage]=useState('');
+ const [split,setSplit]=useState(10),[session,setSession]=useState<(ProductionSession & {progress:ProductionProgress|null})|null>(null),[busy,setBusy]=useState(false),[message,setMessage]=useState('');
  const [clipIndex,setClipIndex]=useState(0),[resolution,setResolution]=useState<'480p'|'720p'>('480p'),[review,setReview]=useState<ReviewedClip[]|null>(null);
  const pending=useRef<AbortController|null>(null);
  const [checking,setChecking]=useState(false);
@@ -84,16 +84,18 @@ export function ProductionConsole({projectId,productionId}:{projectId:string;pro
  function downloadReview(){
   if(!review)return;const url=URL.createObjectURL(new Blob([JSON.stringify(review.length===1?review[0]:review,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='vision-exact-clip-review.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
  }
- return <section className="monitorCard" style={{marginTop:16}}><h2>Production console</h2><p>Load the saved storyboard to run a local rehearsal or review the exact inputs for a future paid clip. Unsaved editor changes are excluded.</p>
+ return <section className="monitorCard" style={{marginTop:16}}><h2>Production console</h2><p>Choose Save storyboard before loading. Local previews need no scene approvals or reference images.</p>
  <label>Maximum clip length<select disabled={busy} value={split} onChange={e=>{setSplit(Number(e.target.value));setSession(null);setReview(null);setMessage('')}}><option value={5}>5 seconds</option><option value={10}>10 seconds</option><option value={15}>15 seconds</option></select></label>
  <button disabled={busy} onClick={()=>void load()}>{busy?'Checking…':'Load saved production · No charge'}</button><p role="status">{message}</p>
+ {!session&&!busy&&message&&<a href="/generate" target="_blank" rel="noreferrer">Start a separate local movie without loading a storyboard</a>}
  {session&&<><p><strong>{session.title}</strong> · saved storyboard revision {session.productionRevision} · {session.totalSeconds} seconds · USD {(session.budgetCapCents/100).toFixed(2)} cap</p>
- <Ledger session={session}/>
+ {session.progress?<Ledger session={{...session,progress:session.progress}}/>:
+  <p>{session.localOnly?'Local preview only. Your saved scenes are split into clips without changing the storyboard.':'Budget history unavailable. Local preview is available. Paid generation stays disabled.'}</p>}
  <details className="focusFold"><summary>Create video or voice · $0 provider fee</summary>
   <DeviceStudio session={session} loadImage={loadImage}/>
  </details>
  <ProductionRehearsal key={session.productionId+':'+session.productionRevision+':'+session.maximumClipSeconds} input={session} initialMode={session.mode} loadImage={loadImage}/>
- <details><summary>Review AI production inputs · No charge</summary><p>Review only. A quote and independent provider billing and submission guarantees must be verified before paid approval becomes available. A rehearsal or review does not authorize spending.</p>
+ {session.progress&&<details><summary>Review AI production inputs · No charge</summary><p>Review only. A quote and independent provider billing and submission guarantees must be verified before paid approval becomes available. A rehearsal or review does not authorize spending.</p>
  {!session.paidSceneReady?<p>Approve and save all scene references in the storyboard, then reload the saved production.</p>:<><label>Clip<select disabled={busy} value={clipIndex} onChange={e=>{setClipIndex(Number(e.target.value));setReview(null)}}>{session.clips.map(c=><option key={c.clipIndex} value={c.clipIndex}>Clip {c.clipIndex+1} · {c.durationSeconds}s — {c.description.slice(0,100)}</option>)}</select></label>
  <label>Resolution<select disabled={busy} value={resolution} onChange={e=>{setResolution(e.target.value==='720p'?'720p':'480p');setReview(null)}}><option value="480p">480p</option><option value="720p">720p</option></select></label><button disabled={busy} onClick={()=>void reviewClip()}>Verify exact paid clip inputs · No charge</button>
  <button disabled={busy} onClick={()=>void reviewClip(true)}>Check all {session.clips.length} clips · No charge</button>
@@ -106,6 +108,6 @@ export function ProductionConsole({projectId,productionId}:{projectId:string;pro
  {review.some(c=>!c.image.inlineSizeOK)&&<p>Some images exceed the 3.3 MB inline delivery limit. Use smaller images or a verified upload method before submission.</p>}
  <p>{review[0].reason}</p><button onClick={downloadReview}>Download review packet</button>
  <p>Includes private prompts and image checksums. No image files or access links are included.</p>
- <p><strong>Paid approval unavailable — no job quote.</strong></p></div>}</details></>}
+ <p><strong>Paid approval unavailable — no job quote.</strong></p></div>}</details>}</>}
  </section>;
 }

@@ -94,3 +94,28 @@ for(const mode of ['auto','approval'])test(mode+' advances one exact reservation
  rows.push({...rows[0],idempotency_key:'old-revision'});
  assert.equal((await advanceProduction(args)).state,'reconcile');
 });
+
+import {loadConsolePreview,StoryboardIssue} from '../lib/cloud/production-session.mjs';
+import {createRehearsalPlan} from '../lib/cloud/production-rehearsal.mjs';
+test('long editor scenes split for local rehearsal only',async()=>{
+ const scenes=[{...scene,duration:37}];
+ for(const saved of [{scenes},scenes]){
+  const {client,input}=fixture({productionPatch:{storyboard:saved}});
+  const result=await loadConsolePreview(client,input);
+  assert.equal(result.localOnly,true);
+  assert.equal(result.paidSceneReady,false);
+  assert.ok(result.clips.every(c=>!c.clipBinding));
+  assert.deepEqual(result.clips.map(c=>c.durationSeconds),[10,10,10,7]);
+  assert.equal(createRehearsalPlan(result,'auto').totalSeconds,37);
+  await assert.rejects(loadProductionSession(client,input));
+  await assert.rejects(preparePaidClipReview(client,input));
+ }
+});
+test('console reports missing, fractional and over-limit scenes without exposing owner data',async()=>{
+ for(const [scenes,pattern] of [[[],/Save storyboard/],[[{...scene,duration:1.5}],/Scene 1 needs/],[[{...scene,duration:181}],/180 seconds/]]){
+  const {client,input}=fixture({productionPatch:{storyboard:{scenes}}});
+  await assert.rejects(loadConsolePreview(client,input),e=>e instanceof StoryboardIssue&&pattern.test(e.message));
+ }
+ const {client,input}=fixture({projectPatch:{owner_id:id(7)},productionPatch:{storyboard:{scenes:[]}}});
+ await assert.rejects(loadConsolePreview(client,input),/Saved production unavailable/);
+});
