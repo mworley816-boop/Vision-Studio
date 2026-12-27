@@ -1,4 +1,5 @@
 'use client';
+import {ShotStudio} from './ShotStudio';
 import {useEffect,useRef,useState} from 'react';
 import type {ProductionSession} from '../lib/cloud/production-session.mjs';
 import {checkWan,generateWan} from '../lib/cloud/local-wan.mjs';
@@ -43,7 +44,7 @@ export function DeviceStudio({session,loadImage}:Props){
   }finally{setBusy(false);pending.current=null}
  }
  const extension=media?.type.startsWith('audio')?'wav':media?.type==='video/mp4'?'mp4':'webm';
- return <section className="deviceStudio">
+ return <><ShotStudio key={session?.productionId+"-"+session?.productionRevision+"-"+session?.maximumClipSeconds} session={session}/><section className="deviceStudio">
   <div className="deviceHeading"><h2>Create on device</h2><span>$0 provider fee</span></div>
   <fieldset disabled={busy}>
    <label>What do you want to make?
@@ -97,5 +98,5 @@ export function DeviceStudio({session,loadImage}:Props){
    <a className="goldAction" href={media.url} download={'vision-'+mode+'-'+(index+1)+'.'+extension}>Download {extension.toUpperCase()}</a>
    <p>Use your downloaded clips and soundtrack in <a href="/render" target="_blank" rel="noreferrer">Render</a>.</p>
   </div>}
- </section>
+ </section></>
 }

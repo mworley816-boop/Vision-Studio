@@ -16,3 +16,11 @@ The [task API](https://docs.dev.runwayml.com/api/) documents final cost.credits 
 ## Validation
 
 Use npm run dev or npm run build to package the browser worker and its WebAssembly runtime. Run browser-tests/test_device_generation.py with VISION_NEXT_TEST_URL set to a running instance, Playwright, Chromium, FFmpeg and FFprobe. It downloads open models and runs local inference on test inputs. Tests in tests/local-wan.test.mjs use mocked loopback responses. A real GPU render requires a configured local installation.
+
+## Make a movie
+
+Open /generate or load a saved production. One idea expands into four camera prompts using a fixed template. For precise control, enter one shot per line and use a vertical bar before optional English dialogue. A saved production supplies its own mode, descriptions and durations. Longer scenes split into shots of up to five seconds. Dialogue must fit the shot. Only local Wan generates new action. The photo option uses depth motion and allows a different image on each shot.
+
+Automatic mode renders sequentially and assembles once all media is available. Review mode pauses for each take. Editing a shot invalidates its approval. Regenerating replaces the footage on success. Downloads, edits and take approvals are local to the tab and do not modify the saved storyboard or authorize provider jobs.
+
+Use a soundtrack you own for music videos. It loops or trims to the timeline. Export records in real time at 832 × 480 with fades, voice and a quieter music bed when dialogue is present. Keep the tab active and download before closing. A stopped local Wan task may remain queued in ComfyUI.
