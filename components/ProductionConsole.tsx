@@ -1,4 +1,5 @@
 'use client';
+import {DeviceStudio} from './DeviceStudio';
 import {previewGrokLiteBudget} from '../lib/cloud/grok-lite-budget.mjs';
 import {reviewProduction,type ReviewedClip} from '../lib/cloud/review-production';
 import {useEffect,useRef,useState} from 'react';
@@ -88,6 +89,9 @@ export function ProductionConsole({projectId,productionId}:{projectId:string;pro
  <button disabled={busy} onClick={()=>void load()}>{busy?'Checking…':'Load saved production · No charge'}</button><p role="status">{message}</p>
  {session&&<><p><strong>{session.title}</strong> · saved storyboard revision {session.productionRevision} · {session.totalSeconds} seconds · USD {(session.budgetCapCents/100).toFixed(2)} cap</p>
  <Ledger session={session}/>
+ <details className="focusFold"><summary>Create video or voice · $0 provider fee</summary>
+  <DeviceStudio session={session} loadImage={loadImage}/>
+ </details>
  <ProductionRehearsal key={session.productionId+':'+session.productionRevision+':'+session.maximumClipSeconds} input={session} initialMode={session.mode} loadImage={loadImage}/>
  <details><summary>Review AI production inputs · No charge</summary><p>Review only. A quote and independent provider billing and submission guarantees must be verified before paid approval becomes available. A rehearsal or review does not authorize spending.</p>
  {!session.paidSceneReady?<p>Approve and save all scene references in the storyboard, then reload the saved production.</p>:<><label>Clip<select disabled={busy} value={clipIndex} onChange={e=>{setClipIndex(Number(e.target.value));setReview(null)}}>{session.clips.map(c=><option key={c.clipIndex} value={c.clipIndex}>Clip {c.clipIndex+1} · {c.durationSeconds}s — {c.description.slice(0,100)}</option>)}</select></label>

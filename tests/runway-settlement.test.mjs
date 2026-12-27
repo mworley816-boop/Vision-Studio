@@ -64,3 +64,23 @@ test('pending, missing and ambiguous tasks never start another submission or rel
   assert.doesNotMatch(JSON.stringify(result),/sensitive|releaseCents/);
  }
 });
+
+import {inspectRunwayTask} from '../lib/cloud/runway-task-monitor.mjs';
+test('only integer terminal cost.credits counts, including refunds',async()=>{
+ for(const [status,credits,expected] of [['SUCCEEDED',22,22],['FAILED',0,0],['CANCELLED',0,0],
+  ['RUNNING',30,null],['SUCCEEDED',undefined,null],['FAILED',-1,null],['FAILED',0.1,null]]){
+  const result=await inspectRunwayTask(id(4),{env:{RUNWAYML_API_SECRET:'fixture-credential'},fetchImpl:async()=>Response.json({
+   id:id(4),status,estimatedCost:{credits:999},cost:{credits}
+  })});
+  assert.equal(result.finalCredits,expected);
+ }
+});
+test('a final credit amount must agree with the authenticated billing receipt',async()=>{
+ for(const providerCredits of [undefined,1,15]){
+  const {input,calls}=setup({receipt:{providerCredits}});
+  input.fetchImpl=async()=>Response.json({id:id(4),status:'SUCCEEDED',cost:{credits:15}});
+  const result=await settleRunwayTask(input);
+  assert.equal(calls.length,providerCredits===15?1:0);
+  assert.equal(result.status,providerCredits===15?'settled':'reconciliation_required');
+ }
+});

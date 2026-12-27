@@ -115,3 +115,19 @@
 }
 
 .cloud-editor textarea{font-family:inherit;line-height:1.5}
+.devicePage{max-width:680px;margin:auto;padding:clamp(18px,5vw,42px);line-height:1.55}
+.devicePage a,.deviceStudio a{color:#efca9c}
+.devicePage>p,.deviceStudio .modelNote,.deviceStudio small{font-size:14px;color:#d0c1d1}
+.deviceStudio{background:#231b2b;border:1px solid #59425f;padding:clamp(14px,3vw,25px);border-radius:18px;margin:12px 0;line-height:1.55;overflow-wrap:anywhere}
+.deviceStudio fieldset{margin:0;padding:0;border:0;min-width:0}
+.deviceHeading{display:flex;flex-wrap:wrap;align-items:center;gap:8px;justify-content:space-between;margin-bottom:18px}
+.deviceStudio .deviceHeading h2{margin:0;font-size:21px}
+.deviceHeading span{color:#b6edce;background:#193932;padding:5px 10px;border-radius:20px;font-size:14px}
+.deviceStudio label{display:block;font-size:16px;margin-bottom:16px;font-weight:600}
+.deviceStudio :is(textarea,select,input){font-family:inherit;font-weight:400;font-size:16px;display:block;width:100%;min-width:0;background:#16121c;color:#faf5fc;padding:12px;border:1px solid #826589;border-radius:10px;margin:6px 0;line-height:1.5}
+.deviceStudio .goldAction{display:block;text-align:center;padding:13px 15px;border-radius:12px;border:none;color:#261725;background:#edc392;font-size:16px;font-weight:700;cursor:pointer;width:100%;text-decoration:none;margin:8px 0}
+.deviceStudio button:disabled{cursor:default;opacity:.55}
+.deviceStudio :is(video,audio){width:100%;max-height:60vh;border-radius:12px}
+.deviceStudio summary{cursor:pointer;padding:10px 0;color:#f3d0aa}
+.deviceStudio code{display:block;padding:12px;background:#15131b;border-radius:9px;white-space:pre-wrap;user-select:all}
+.deviceStudio :focus-visible{outline:3px solid #f4cda1;outline-offset:2px}

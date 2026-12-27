@@ -4,7 +4,7 @@ import {describeRunwayJobStatus} from '../lib/cloud/runway-job-display.mjs';
 import {inspectRunwayChargeLedger} from '../lib/cloud/runway-charge-ledger.mjs';
 
 type Job={id:string;provider:'runway';status:string;maxChargeCents:number|null;actualChargeCents:number|null;maxChargeCentsInvalid:boolean;actualChargeCentsInvalid:boolean;updatedAt:string|null};
-type TaskResult={jobId:string;taskCheck:string;ledgerStatus:string;providerStatusChecked:boolean;manualReconciliationRequired?:boolean;generationEnabled:false;paymentAuthorized:false};
+type TaskResult={finalCredits?:number|null;jobId:string;taskCheck:string;ledgerStatus:string;providerStatusChecked:boolean;manualReconciliationRequired?:boolean;generationEnabled:false;paymentAuthorized:false};
 
 function money(cents:number|null,invalid:boolean){return invalid?'Invalid amount':cents===null?'—':'$'+(cents/100).toFixed(2);}
 export function RunwayJobMonitor({productionId}:{productionId:string}){return <RunwayJobMonitorInner key={productionId} productionId={productionId}/>;}
@@ -70,7 +70,7 @@ function RunwayJobMonitorInner({productionId}:{productionId:string}){
    const label=describeRunwayJobStatus({ledgerStatus:job.status,taskCheck:result?.taskCheck,manualReconciliationRequired:result?.manualReconciliationRequired});
    const charge=inspectRunwayChargeLedger({maxChargeCents:job.maxChargeCents,actualChargeCents:job.actualChargeCents,invalidAmount:job.maxChargeCentsInvalid||job.actualChargeCentsInvalid});
    return <article className="runway-job-row" key={job.id}>
-    <div className="runway-job-copy"><strong>{label}</strong><small>Ledger: {job.status} · Maximum reservation: {money(job.maxChargeCents,job.maxChargeCentsInvalid)} · Actual charge: {money(job.actualChargeCents,job.actualChargeCentsInvalid)}</small><small role={charge.anomaly?'alert':'status'}>{charge.message}</small>{job.updatedAt&&<small>Updated {new Date(job.updatedAt).toLocaleString()}</small>}{result&&<small>{result.providerStatusChecked?'Provider status checked on request':'Ledger-only status · no provider request made'}</small>}</div>
+    <div className="runway-job-copy"><strong>{label}</strong>{typeof result?.finalCredits==='number'&&<small>Runway final cost · {result.finalCredits} credits</small>}<small>Ledger: {job.status} · Maximum reservation: {money(job.maxChargeCents,job.maxChargeCentsInvalid)} · Actual charge: {money(job.actualChargeCents,job.actualChargeCentsInvalid)}</small><small role={charge.anomaly?'alert':'status'}>{charge.message}</small>{job.updatedAt&&<small>Updated {new Date(job.updatedAt).toLocaleString()}</small>}{result&&<small>{result.providerStatusChecked?'Provider status checked on request':'Ledger-only status · no provider request made'}</small>}</div>
     <button type="button" className="smallAction" disabled={checking!==null||importing!==null} onClick={()=>void checkTask(job.id)}>{checking===job.id?'Checking…':'Check status'}</button>
     {job.status==='completed'&&charge.status==='within_reservation'&&<button type="button" className="smallAction" disabled={busy||importing!==null||checking!==null} onClick={()=>void importOutput(job.id)}>{importing===job.id?'Importing…':'Import completed video into private storage'}</button>}
     {imported[job.id]&&<p role="status">Private video registered: {imported[job.id]}. <a href="/render">Open Render Workspace</a> and select this production to match the clip to a scene.</p>}

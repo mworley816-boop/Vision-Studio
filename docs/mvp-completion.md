@@ -31,3 +31,7 @@ The private settle_bound_runway_job transaction locks production before job, rec
 On a private Node host with FFmpeg and FFprobe, renderArchivedProduction in scripts/render-archived-production.mjs takes an authenticated owner client, input containing projectId, productionId and maximumClipSeconds, and a new local MP4 output path. It rechecks the snapshot, uses only verified current clips, and produces silent video. The browser renderer supports adding owner-provided audio. The private renderer is not a Cloudflare Worker or a public endpoint. Run node --test tests/archived-production.integration.mjs to test assembly with synthetic video.
 
 The deployed database supports private reservations, worker transitions, settlement and archive checksums. No scheduler, live generation transport, authorization store or billing receipt verifier is active. The worker and final render paths have been exercised with fixtures.
+
+## Local generation
+
+See [device generation](device-generation.md) for the separate on-device video and narration paths and updated Runway terminal credit reporting. The disabled generation flags in the paid production workflow still apply. Local media is generated separately and downloaded to the device.
