@@ -1,3 +1,4 @@
+import {localVoices} from '../lib/voice-library.mjs';
 import {env,pipeline,RawImage} from '@huggingface/transformers';
 import {KokoroTTS} from 'kokoro-js';
 
@@ -37,7 +38,12 @@ self.onmessage=async({data})=>{
  try{
   if(data.action==='voice'){
    speech??=await KokoroTTS.from_pretrained('onnx-community/Kokoro-82M-v1.0-ONNX',{dtype:'q8',device:'wasm',progress_callback});
-   const audio=await speech.generate(data.text,{voice:data.voice,speed:data.speed??1});
+   const preset=localVoices.find(v=>v.voiceId===data.voice);
+   if(!preset)throw Error('Unavailable local voice');
+   // Compensate for faster playback so the requested dialogue pace stays stable.
+   const ratio=2**(preset.pitch/12);
+   const audio=await speech.generate(data.text,{voice:data.voice,speed:(data.speed??1)/ratio});
+   audio.sampling_rate=Math.round(audio.sampling_rate*ratio);
    const wav=audio.toBlob();
    self.postMessage({wav});
   }else if(data.action==='depth'){

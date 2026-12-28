@@ -44,3 +44,13 @@ test('local casting version tracks the exact bundled model and voice files',asyn
   assert.ok(kokoro.every(([,file])=>voice.version.endsWith('@'+file.revision)));
  }
 });
+test('storybook casting preserves the versioned pitch for every returning character',()=>{
+ const voices=localVoices.filter(v=>v.pitch);
+ assert.equal(new Set(voices.map(v=>v.voiceId)).size,6);
+ for(const voice of voices){
+  const cast=lockVoice(bible,'xy',{...draft,...voice},assets);
+  const saved=JSON.parse(JSON.stringify(cast)).characters[0].voiceProfile;
+  assert.equal(requireAvailableVoice(saved,localVoices).pitch,voice.pitch);
+  assert.throws(()=>lockVoice(bible,'xy',{...draft,...voice,pitch:0},assets),/unavailable/);
+ }
+});

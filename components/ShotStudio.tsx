@@ -1,4 +1,5 @@
 'use client';
+import {storybookVoices} from '../lib/storybook-voices.mjs';
 import {useEffect,useRef,useState} from 'react';
 import type {ProductionSession} from '../lib/cloud/production-session.mjs';
 import {planShots,nextShot,type Shot} from '../lib/cloud/scene-queue.mjs';
@@ -137,7 +138,7 @@ export function ShotStudio({session}:{session?:ProductionSession}){
    <label>Dialogue (optional)<input maxLength={400} value={shot.line} onChange={e=>edit({line:e.target.value,audio:undefined})}/></label>
    {shot.line.trim()&&<label>Voice<select value={shot.voice} onChange={e=>edit({voice:e.target.value,audio:undefined})}>
     <option value="af_heart">Heart</option><option value="am_michael">Michael</option>
-    <option value="bf_emma">Emma</option><option value="bm_george">George</option>
+    <option value="bf_emma">Emma</option><option value="bm_george">George</option>{storybookVoices.map(v=><option key={v.voiceId} value={v.voiceId}>Free · {v.label}</option>)}
    </select></label>}
    {shot.video&&<Player file={shot.video} name={'shot-'+(index+1)}/>}
    {shot.audio&&<Player file={shot.audio} name={'voice-'+(index+1)}/>}

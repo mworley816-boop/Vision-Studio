@@ -53,5 +53,35 @@
     "revision": "1939ad2a8e416c0acfeecc08a694d14ef25f2231",
     "sha": "c4b235a4c1f2cd3b939fed08b899ce9385638b763f7b73a59616c4fc9bd6c9bc",
     "size": 522240
+  },
+  "https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/main/voices/af_bella.bin": {
+    "revision": "1939ad2a8e416c0acfeecc08a694d14ef25f2231",
+    "sha": "f69d836209b78eb8c66e75e3cda491e26ea838a3674257e9d4e5703cbaf55c8b",
+    "size": 522240
+  },
+  "https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/main/voices/af_sky.bin": {
+    "revision": "1939ad2a8e416c0acfeecc08a694d14ef25f2231",
+    "sha": "4435255c9744f3f31659e0d714ab7689bf65d9e77ec1cce060f083912614f0b9",
+    "size": 522240
+  },
+  "https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/main/voices/bm_fable.bin": {
+    "revision": "1939ad2a8e416c0acfeecc08a694d14ef25f2231",
+    "sha": "f889083196807b4adb15e9204252165f503b8d33d3982e681c52443c49d798f1",
+    "size": 522240
+  },
+  "https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/main/voices/bf_alice.bin": {
+    "revision": "1939ad2a8e416c0acfeecc08a694d14ef25f2231",
+    "sha": "08afa6ba24da61ea5e8efa139e5aadc938d83f0a6da5a900adaf763ac1da5573",
+    "size": 522240
+  },
+  "https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/main/voices/am_puck.bin": {
+    "revision": "1939ad2a8e416c0acfeecc08a694d14ef25f2231",
+    "sha": "fcf73c989033e9233e0b98713eca600c8c74dcc1614b37009d5450ff4a2274a0",
+    "size": 522240
+  },
+  "https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/main/voices/af_nicole.bin": {
+    "revision": "1939ad2a8e416c0acfeecc08a694d14ef25f2231",
+    "sha": "cd2191ab31b914ed7b318416b0e4440fdf392ddad9106a060819aa600a64f59a",
+    "size": 522240
   }
 }
