@@ -1,4 +1,5 @@
 'use client';
+import {storybookVoices} from '../lib/storybook-voices.mjs';
 import {ShotStudio} from './ShotStudio';
 import {useEffect,useRef,useState} from 'react';
 import type {ProductionSession} from '../lib/cloud/production-session.mjs';
@@ -80,7 +81,7 @@ export function DeviceStudio({session,loadImage}:Props){
     </label>
     {(mode==='voice'||line.trim())&&<label>AI voice<select value={voice} onChange={e=>setVoice(e.target.value)}>
      <option value="af_heart">Heart · US</option><option value="am_michael">Michael · US</option>
-     <option value="bf_emma">Emma · UK</option><option value="bm_george">George · UK</option>
+     <option value="bf_emma">Emma · UK</option><option value="bm_george">George · UK</option>{storybookVoices.map(v=><option key={v.voiceId} value={v.voiceId}>Free · {v.label}</option>)}
     </select></label>}
    </>}
    {mode!=='voice'&&<label>Length<select value={seconds} onChange={e=>setSeconds(Number(e.target.value))}>

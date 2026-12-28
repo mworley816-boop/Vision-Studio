@@ -13,3 +13,7 @@ The planner supports dialogue, narration and Episode 02 timed script lines. For 
     00:05.3–00:08.4  Xy (Speak)  “Hello!”
 
 Use episode time. Other labels are Narration, Inner voice and Sing. Local speech skips sung lines. Timing is estimated. Pronunciation and direction notes guide human review. Kokoro uses preset and speed, with fixed pitch and stability. External settings are planning data. An exact verified catalog match is required for a locked profile in the audio planner. No paid synthesis, voice cloning, automatic acoustic matching or lip animation is enabled here. Standalone freeform movie tools still have their own manual voice choices.
+
+## Free storybook voices
+
+In **Voice source**, preview Petal (Xy), Pip (Mimi), Pebble (Tully), Clover (Lala), Acorn (Hugo) or Glow (Lumi). These are suggested roles. Any character can use any preset. The six voices use English Kokoro speech with a fixed pitch lift and compensating speed adjustment. They are synthetic character voices. Preview a line and check timing before locking a new reference. Existing locks stay in place.

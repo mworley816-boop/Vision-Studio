@@ -100,13 +100,14 @@ function CharacterVoice({actor,bible,assets,save,url,storyboard,upload}:Props&{a
   </>}
   {editing&&<fieldset disabled={busy}>
    <legend>{old?'Replacement for every episode':'Set up a series voice'}</legend>
+   <p>Try a free storybook voice. Character names are suggestions. Preview on this device before locking.</p>
    <label>Voice source<select value={local?draft.voiceId:''} onChange={e=>{
     const preset=localVoices.find(v=>v.voiceId===e.target.value);
-    set({...draft,...(preset??{provider:'',voiceId:'',model:'',version:''}),sampleId:'',speed:1,pitch:0,stability:0.5});
+    set({...draft,...(preset??{provider:'',voiceId:'',model:'',version:''}),sampleId:'',speed:1,pitch:preset?.pitch??0,stability:0.5});
     record(null);listen('');approve(false);say('');
    }}>
     <option value="">External voice · use uploaded audio</option>
-    {localVoices.map(v=><option key={v.voiceId} value={v.voiceId}>Local · {v.voiceId}</option>)}
+    {localVoices.map(v=><option key={v.voiceId} value={v.voiceId}>{v.pitch?'Free storybook':'Local'} · {v.label}</option>)}
    </select></label>
    {local?<p>Kokoro 1.0 · First use downloads model files. Speed is adjustable. Pitch and stability are fixed. Locking saves the sample privately.</p>:<p>Upload a recording in Media first. Use public identifiers only. Never enter API keys.</p>}
    <div className="voiceFields">
