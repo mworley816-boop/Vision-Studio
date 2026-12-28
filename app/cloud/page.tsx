@@ -4,6 +4,7 @@ import {previewGrokLiteBudget} from '../../lib/cloud/grok-lite-budget.mjs';
 import {Clapperboard,Music2,Film,Layers3,ShieldCheck,Plus,FolderOpen,LogOut,Image as ImageIcon,ExternalLink} from 'lucide-react';
 import {browserClient} from '../../lib/cloud/browser';
 import {BibleEditor,StoryboardEditor} from '../../components/VisualEditor';
+import {VoiceLibrary} from '../../components/VoiceLibrary';
 import {DirectorEditor} from '../../components/DirectorEditor';
 import {GenerationPreflight} from '../../components/GenerationPreflight';
 import {RunwayJobMonitor} from '../../components/RunwayJobMonitor';
@@ -16,7 +17,7 @@ import {createCloudProject,listCloudProjects,uploadPrivateAsset,loadCloudProject
 type Project={id:string,title:string,kind:string};
 type MediaAsset={id:string,storage_path:string,media_type:string,created_at:string};
 const getReferencePreviewUrl=(asset:{id:string,media_type:string,storage_path:string,created_at:string})=>getPrivateAssetUrl(browserClient(),asset);
-const views=['Storyboard','Media','Preview','Budget','Tools'] as const;
+const views=['Storyboard','Media','Voices','Preview','Budget','Tools'] as const;
 type View=typeof views[number];
 export default function CloudWorkspace(){
  const [view,setView]=useState<View>('Storyboard');
@@ -28,6 +29,8 @@ export default function CloudWorkspace(){
  function invalidateSavedEstimate(){estimateVersion.current+=1;setLitePreview('');setReviewedRate('');setLitePlan('');setSavedEstimate('');setSavedEstimateBreakdown([]);setBudgetGuidance('');setModelComparison([])}
  async function refresh(){const data=await listCloudProjects(browserClient());setProjects(data)}
  useEffect(()=>{refresh().catch(e=>{setSignedOut(e.message==='Sign in required');setMessage(e.message)}).finally(()=>setLoadingProjects(false))},[]);
+ const currentVoiceProject=useRef(selected);
+ currentVoiceProject.current=selected;
  async function openProject(id:string){try{const [project,items,media]=await Promise.all([loadCloudProject(browserClient(),id),listCloudProductions(browserClient(),id),listPrivateAssets(browserClient(),id)]);setSelected(id);setBible(normalizeBible(project.visual_bible));setBibleRevision(project.revision);setProductions(items);setAssets(media);setActiveProduction(null);setVerification('');invalidateSavedEstimate();setLibrary(false);setView('Storyboard');setMessage('');window.scrollTo(0,0)}catch(e){setMessage(e instanceof Error?e.message:'Unable to open project')}}
  async function saveBible(){if(!selected)return;try{const result=await saveVisualBible(browserClient(),{projectId:selected,visualBible:bible,revision:bibleRevision});setBibleRevision(result.revision);invalidateSavedEstimate();setMessage('Visual Bible saved securely')}catch(e){setMessage(e instanceof Error?e.message:'Invalid JSON')}}
  async function changeProductionMode(mode:'auto'|'approval'){
@@ -138,6 +141,24 @@ export default function CloudWorkspace(){
    <label className="cloud-upload">Upload media<input type="file" accept="audio/*,image/png,image/jpeg,image/webp,video/mp4" onChange={e=>upload(project,e.target.files?.[0])}/></label>
    <div className="cloud-media"><h2><ImageIcon size={21}/> Project media library</h2><p className="muted">Private uploads for this project. Open media using a temporary secure link.</p>{assets.length===0?<p className="muted">No media uploaded yet.</p>:<div className="cloud-media-grid">{assets.map(asset=><article key={asset.id} className="cloud-media-item"><span className="cloud-media-icon"><ImageIcon size={22}/></span><div><strong>{asset.media_type.startsWith("image/")?"Image":asset.media_type.startsWith("audio/")?"Audio":"Video"}</strong><small>{new Date(asset.created_at).toLocaleDateString()}</small></div><button className="smallAction" onClick={()=>openAsset(asset)}><ExternalLink size={14}/> Open</button></article>)}</div>}</div><BibleEditor value={bible} onChange={setBible} onSave={saveBible} assets={assets} onGetReferenceUrl={getReferencePreviewUrl}/>
   </div>
+  {view==='Voices'&&selected&&<VoiceLibrary key={selected} bible={bible} storyboard={storyboard} assets={assets} url={getReferencePreviewUrl} upload={async file=>{
+    const client=browserClient();
+    const data=await uploadPrivateAsset(client,{projectId:selected,file});
+    const media=await listPrivateAssets(client,selected);
+    if(currentVoiceProject.current!==selected)throw Error('Project changed.');
+    setAssets(media);
+    const asset=media.find((a:MediaAsset)=>a.id===data.id);
+    if(!asset)throw Error('Could not verify private sample.');
+    return asset;
+  }} save={async next=>{
+    const client=browserClient();
+    const current=await loadCloudProject(client,selected);
+    if(current.revision!==bibleRevision)throw Error('Project changed. Reopen the project before locking.');
+    if(JSON.stringify(normalizeBible(current.visual_bible))!==JSON.stringify(bible))throw Error('Save Visual Bible changes in Media before locking.');
+    const result=await saveVisualBible(client,{projectId:selected,visualBible:next,revision:bibleRevision});
+    if(currentVoiceProject.current!==selected)return;
+    setBible(next);setBibleRevision(result.revision);invalidateSavedEstimate();setMessage('Voice locked for this project');
+  }}/>}
   <div hidden={view!=='Storyboard'}>
    <details className="focusFold"><summary>Draft scenes with AI Director</summary>{activeProduction&&<DirectorEditor key={activeProduction} kind={projects.find(p=>p.id===selected)?.kind==='series'?'series':'music'} bible={bible} onApply={setStoryboard}/>} </details>
    {activeProduction&&<StoryboardEditor key={activeProduction} value={storyboard} onChange={setStoryboard} onSave={saveScenes} characters={normalizeBible(bible).characters} locations={normalizeBible(bible).locations} assets={assets} onGetReferenceUrl={getReferencePreviewUrl}/>}{activeProduction&&<div style={{marginTop:16}}><button className="smallAction" disabled={busy} onClick={verifySavedStoryboard}>Verify saved storyboard and visual references · No charge</button>{verification&&<p role="status" className="cloud-notice">{verification}</p>}</div>}

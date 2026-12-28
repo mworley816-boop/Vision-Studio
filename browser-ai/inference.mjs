@@ -37,7 +37,7 @@ self.onmessage=async({data})=>{
  try{
   if(data.action==='voice'){
    speech??=await KokoroTTS.from_pretrained('onnx-community/Kokoro-82M-v1.0-ONNX',{dtype:'q8',device:'wasm',progress_callback});
-   const audio=await speech.generate(data.text,{voice:data.voice});
+   const audio=await speech.generate(data.text,{voice:data.voice,speed:data.speed??1});
    const wav=audio.toBlob();
    self.postMessage({wav});
   }else if(data.action==='depth'){
