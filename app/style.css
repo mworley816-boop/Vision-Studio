@@ -131,3 +131,13 @@
 .deviceStudio summary{cursor:pointer;padding:10px 0;color:#f3d0aa}
 .deviceStudio code{display:block;padding:12px;background:#15131b;border-radius:9px;white-space:pre-wrap;user-select:all}
 .deviceStudio :focus-visible{outline:3px solid #f4cda1;outline-offset:2px}
+
+.voiceLibrary{max-width:740px;margin:auto;overflow-wrap:anywhere}
+.voiceLibrary fieldset,.voiceLibrary details{min-width:0;margin:16px 0;padding:16px;border:1px solid #735777;border-radius:14px}
+.voiceLibrary summary{font-weight:650;cursor:pointer}
+.voiceLibrary label{display:block;margin:12px 0}
+.voiceLibrary :is(input:not([type=checkbox]),select,textarea,audio){display:block;box-sizing:border-box;width:100%;margin:6px 0;min-width:0}
+.voiceLibrary :is(input:not([type=checkbox]),select,textarea){padding:10px;font-size:16px;background:#201728;color:#fff;border:1px solid #917397;border-radius:9px}
+.voiceLibrary input[type=checkbox]{width:auto}
+.voiceFields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,195px),1fr));gap:0 14px}
+.voiceLibrary button:disabled{opacity:.55}

@@ -1,6 +1,6 @@
 type Depth={width:number;height:number;pixels:Uint8Array};
 type Notify=(message:string)=>void;
-type Input={action:'voice';voice:string;text:string}|{action:'depth';image:Blob};
+type Input={action:'voice';voice:string;text:string;speed:number}|{action:'depth';image:Blob};
 
 function infer(input:Input,signal:AbortSignal,notify:Notify):Promise<Depth&{wav:Blob}>{
  signal.throwIfAborted();
@@ -25,9 +25,9 @@ function infer(input:Input,signal:AbortSignal,notify:Notify):Promise<Depth&{wav:
  });
 }
 
-export async function speak(text:string,voice:string,signal:AbortSignal,notify:Notify){
+export async function speak(text:string,voice:string,signal:AbortSignal,notify:Notify,speed=1){
  if(!text.trim()||text.length>400)throw Error('Enter up to 400 characters.');
- const {wav}=await infer({action:'voice',text:text.trim(),voice},signal,notify);
+ const {wav}=await infer({action:'voice',text:text.trim(),voice,speed},signal,notify);
  if(!(wav instanceof Blob)||wav.size<100)throw Error('No speech was produced.');
  return wav;
 }
