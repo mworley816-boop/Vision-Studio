@@ -29,7 +29,7 @@ function prepare(blob:Blob,signal:AbortSignal){
 }
 
 export async function assembleShots(ctx:AudioContext,shots:Shot[],music:AudioBuffer|null,
- signal:AbortSignal,progress:(s:string)=>void){
+ signal:AbortSignal,progress:(s:string)=>void,opening?:Blob){
  const format=['video/webm;codecs=vp8,opus','video/mp4'].find(f=>MediaRecorder.isTypeSupported(f));
  if(!format)throw Error('Use a browser with WebM or MP4 recording.');
  const canvas=document.createElement('canvas');
@@ -48,6 +48,10 @@ export async function assembleShots(ctx:AudioContext,shots:Shot[],music:AudioBuf
  try{
   signal.throwIfAborted();
   visibility();
+  const intro=opening?await decodeTrack(ctx,opening):null;
+  if(opening&&intro){
+   shots=[{video:opening,seconds:intro.duration,prompt:'Opening',line:'',voice:''},...shots];
+  }
   const lines=[];
   const dialogue:{buffer:AudioBuffer;delay:number}[][]=[];
   for(const shot of shots){
@@ -93,13 +97,14 @@ export async function assembleShots(ctx:AudioContext,shots:Shot[],music:AudioBuf
    });
    stop.throwIfAborted();
    if(shots[i+1])next=prepare(shots[i+1].video!,stop);
-   video.loop=true;
+   video.loop=!(intro&&i===0);
    await video.play();
    stop.throwIfAborted();
    if(!i){
     record.start(1000);
-    if(music)play(music,lines.some(Boolean)||dialogue.some(group=>group.length)?0.2:0.9,true);
+    if(intro)play(intro,1);
    }
+   if(music&&i===(intro?1:0))play(music,lines.some(Boolean)||dialogue.some(group=>group.length)?0.2:0.9,true);
    const start=ctx.currentTime;
    for(const cue of dialogue[i])play(cue.buffer,0.8,false,cue.delay);
    if(lines[i])play(lines[i]!,0.8);

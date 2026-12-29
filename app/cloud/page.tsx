@@ -32,6 +32,24 @@ export default function CloudWorkspace(){
  const currentVoiceProject=useRef(selected);
  currentVoiceProject.current=selected;
  async function openProject(id:string){try{const [project,items,media]=await Promise.all([loadCloudProject(browserClient(),id),listCloudProductions(browserClient(),id),listPrivateAssets(browserClient(),id)]);setSelected(id);setBible(normalizeBible(project.visual_bible));setBibleRevision(project.revision);setProductions(items);setAssets(media);setActiveProduction(null);setVerification('');invalidateSavedEstimate();setLibrary(false);setView('Storyboard');setMessage('');window.scrollTo(0,0)}catch(e){setMessage(e instanceof Error?e.message:'Unable to open project')}}
+ async function setOpening(assetId:string|null,replace=false){
+  if(!selected||busy)return;
+  setBusy(true);
+  try{
+   const client=browserClient();
+   const current=await loadCloudProject(client,selected);
+   if(current.revision!==bibleRevision||JSON.stringify(normalizeBible(current.visual_bible))!==JSON.stringify(bible))
+    throw Error('Save Visual Bible edits or reload the project first.');
+   const next={...current.visual_bible};
+   if(assetId)next.seriesOpening={assetId,...(replace?{productionId:activeProduction,sceneId:storyboard.scenes[0].id}:{})};
+   else delete next.seriesOpening;
+   const saved=await saveVisualBible(client,{projectId:selected,visualBible:next,revision:bibleRevision});
+   if(currentVoiceProject.current!==selected)return;
+   setBible(normalizeBible(next));setBibleRevision(saved.revision);invalidateSavedEstimate();
+   setMessage(assetId?'Series opening saved for this project.':'Series opening removed.');
+  }catch(e){setMessage(e instanceof Error?e.message:'Opening update failed.')}
+  finally{setBusy(false)}
+ }
  async function saveBible(){if(!selected)return;try{const result=await saveVisualBible(browserClient(),{projectId:selected,visualBible:bible,revision:bibleRevision});setBibleRevision(result.revision);invalidateSavedEstimate();setMessage('Visual Bible saved securely')}catch(e){setMessage(e instanceof Error?e.message:'Invalid JSON')}}
  async function changeProductionMode(mode:'auto'|'approval'){
   if(!selected||!activeProduction||busy)return;
@@ -139,7 +157,15 @@ export default function CloudWorkspace(){
   <section className="cloud-editor biblePanel" hidden={!production&&view!=='Media'}>
   <div hidden={view!=='Media'}>
    <label className="cloud-upload">Upload media<input type="file" accept="audio/*,image/png,image/jpeg,image/webp,video/mp4" onChange={e=>upload(project,e.target.files?.[0])}/></label>
-   <div className="cloud-media"><h2><ImageIcon size={21}/> Project media library</h2><p className="muted">Private uploads for this project. Open media using a temporary secure link.</p>{assets.length===0?<p className="muted">No media uploaded yet.</p>:<div className="cloud-media-grid">{assets.map(asset=><article key={asset.id} className="cloud-media-item"><span className="cloud-media-icon"><ImageIcon size={22}/></span><div><strong>{asset.media_type.startsWith("image/")?"Image":asset.media_type.startsWith("audio/")?"Audio":"Video"}</strong><small>{new Date(asset.created_at).toLocaleDateString()}</small></div><button className="smallAction" onClick={()=>openAsset(asset)}><ExternalLink size={14}/> Open</button></article>)}</div>}</div><BibleEditor value={bible} onChange={setBible} onSave={saveBible} assets={assets} onGetReferenceUrl={getReferencePreviewUrl}/>
+   {activeProduction&&<p>Series opening · Select a private MP4 with sound to start every episode in Make a movie. Replacing scene 1 applies only to this production. New episodes keep all story scenes.</p>}
+   <div className="cloud-media"><h2><ImageIcon size={21}/> Project media library</h2><p className="muted">Private uploads for this project. Open media using a temporary secure link.</p>{assets.length===0?<p className="muted">No media uploaded yet.</p>:<div className="cloud-media-grid">{assets.map(asset=><article key={asset.id} className="cloud-media-item"><span className="cloud-media-icon"><ImageIcon size={22}/></span><div><strong>{asset.media_type.startsWith("image/")?"Image":asset.media_type.startsWith("audio/")?"Audio":"Video"}</strong><small>{new Date(asset.created_at).toLocaleDateString()}</small></div><button className="smallAction" onClick={()=>openAsset(asset)}><ExternalLink size={14}/> Open</button>
+   {asset.media_type==='video/mp4'&&activeProduction&&<div>
+    {bible.seriesOpening?.assetId===asset.id?<><strong>Series opening</strong>
+     <button disabled={busy} onClick={()=>setOpening(null)}>Remove opening</button></>:<>
+     <button disabled={busy} onClick={()=>setOpening(asset.id)}>Use as series opening</button>
+     {storyboard.scenes?.length>1&&<button disabled={busy} onClick={()=>setOpening(asset.id,true)}>Use as series opening and replace scene 1 here</button>}
+    </>}
+   </div>}</article>)}</div>}</div><BibleEditor value={bible} onChange={setBible} onSave={saveBible} assets={assets} onGetReferenceUrl={getReferencePreviewUrl}/>
   </div>
   {view==='Voices'&&selected&&<VoiceLibrary key={selected} bible={bible} storyboard={storyboard} assets={assets} url={getReferencePreviewUrl} upload={async file=>{
     const client=browserClient();

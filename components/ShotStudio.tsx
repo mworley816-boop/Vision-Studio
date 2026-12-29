@@ -2,6 +2,9 @@
 import {storybookVoices} from '../lib/storybook-voices.mjs';
 import {useEffect,useRef,useState} from 'react';
 import type {ProductionSession} from '../lib/cloud/production-session.mjs';
+import {storyClips} from '../lib/cloud/series-opening.mjs';
+import {browserClient} from '../lib/cloud/browser';
+import {requireStudioOwner} from '../lib/cloud/owner-access.mjs';
 import {productionShots} from '../lib/cloud/movie-scenes.mjs';
 import {movieDraft} from "../lib/cloud/movie-draft";
 import {castDialogue,planShots,nextShot,type Shot} from '../lib/cloud/scene-queue.mjs';
@@ -61,7 +64,7 @@ export function ShotStudio({session,loadImage}:{session?:ProductionSession;loadI
  function plan(){
   try{
    const planned=session?.movieScenes
-    ?productionShots(session.clips,session.movieScenes,(clip:ProductionSession['clips'][number])=>planShots(kind,'',[clip]))
+    ?productionShots(storyClips(session),session.movieScenes,(clip:ProductionSession['clips'][number])=>planShots(kind,'',[clip]))
     :planShots(kind,idea,session?.clips);
    setShots(castDialogue(planned,storybookVoices));
    setIndex(0);setMessage('');
@@ -96,7 +99,20 @@ export function ShotStudio({session,loadImage}:{session?:ProductionSession;loadI
     const step=replace?{action:"generate",index}:nextShot(queue,review);
     const i=step.index,s=queue[i];
     if(step.action==='assemble'){
-     setOutput(await assembleShots(ctx,queue,track,signal,setMessage));
+     let opening:Blob|undefined;
+     if(session?.opening){
+      setMessage('Loading private series opening…');
+      const client=browserClient(),owner=await requireStudioOwner(client);
+      const {data}=await client.from('studio_assets').select('storage_path').eq('owner_id',owner)
+       .eq('project_id',session.projectId).eq('id',session.opening.assetId).eq('media_type','video/mp4').single();
+      const path=data?.storage_path;
+      if(!path?.startsWith(owner+'/'+session.projectId+'/')||path.split('/').length!==3||!path.endsWith('.mp4'))
+       throw Error('Series opening unavailable. Check project media.');
+      const result=await client.storage.from('vision-private').download(path);
+      if(!result.data)throw Error('Cannot download the series opening.');
+      opening=result.data;
+     }
+     setOutput(await assembleShots(ctx,queue,track,signal,setMessage,opening));
      setMessage('Ready. Download your movie.');
      return;
     }
@@ -152,6 +168,7 @@ export function ShotStudio({session,loadImage}:{session?:ProductionSession;loadI
  const canApprove=step?.action==='review'&&step.index===index;
  return <section className="deviceStudio">
   <div className="deviceHeading"><h2>Make a movie</h2><span>$0 provider fee</span></div>
+  {session?.opening&&<p>Series opening included before the story · {session.opening.skipScene?'Replaces scene 1':'All story scenes retained'}. Soundtrack starts after the opening.</p>}
   <fieldset disabled={busy||!ready}>
    {!shots.length?<><label>Project<select disabled={!!session} value={kind} onChange={e=>setKind(e.target.value as typeof kind)}>
     <option value="episode">Episode · up to 7 min</option><option value="music">Music video · up to 3 min</option>
