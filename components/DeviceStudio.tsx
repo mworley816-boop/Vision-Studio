@@ -45,7 +45,7 @@ export function DeviceStudio({session,loadImage}:Props){
   }finally{setBusy(false);pending.current=null}
  }
  const extension=media?.type.startsWith('audio')?'wav':media?.type==='video/mp4'?'mp4':'webm';
- return <><ShotStudio key={session?.productionId+"-"+session?.productionRevision+"-"+session?.maximumClipSeconds} session={session}/><section className="deviceStudio">
+ return <><ShotStudio key={JSON.stringify([session?.projectId,session?.productionId,session?.projectRevision,session?.productionRevision,session?.maximumClipSeconds])} session={session} loadImage={loadImage}/><section className="deviceStudio">
   <div className="deviceHeading"><h2>Create on device</h2><span>$0 provider fee</span></div>
   <fieldset disabled={busy}>
    <label>What do you want to make?

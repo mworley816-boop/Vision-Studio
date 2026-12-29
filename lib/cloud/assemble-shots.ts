@@ -49,8 +49,15 @@ export async function assembleShots(ctx:AudioContext,shots:Shot[],music:AudioBuf
   signal.throwIfAborted();
   visibility();
   const lines=[];
+  const dialogue:{buffer:AudioBuffer;delay:number}[][]=[];
   for(const shot of shots){
    stop.throwIfAborted();
+   const cues=[];
+   for(const cue of shot.cues??[]){
+    if(!cue.audio)throw Error('Generate all dialogue before assembly.');
+    cues.push({buffer:await decodeTrack(ctx,cue.audio),delay:cue.offset});
+   }
+   dialogue.push(cues);
    lines.push(shot.audio?await decodeTrack(ctx,shot.audio):null);
   }
   const record=recorder=new MediaRecorder(stream,{mimeType:format,videoBitsPerSecond:2400000});
@@ -61,10 +68,10 @@ export async function assembleShots(ctx:AudioContext,shots:Shot[],music:AudioBuf
    record.onstop=()=>parts.length?resolve(new Blob(parts,{type:format.split(';')[0]})):reject(Error('Empty recording.'));
   });
   void done.catch(()=>{});
-  function play(buffer:AudioBuffer,volume:number,loop=false){
+  function play(buffer:AudioBuffer,volume:number,loop=false,delay=0){
    const source=ctx.createBufferSource(),gain=ctx.createGain();
    source.buffer=buffer;source.loop=loop;gain.gain.value=volume;
-   source.connect(gain).connect(mix);source.start();
+   source.connect(gain).connect(mix);source.start(ctx.currentTime+delay);
   }
   stop.throwIfAborted();
   let next=prepare(shots[0].video!,stop);
@@ -91,9 +98,10 @@ export async function assembleShots(ctx:AudioContext,shots:Shot[],music:AudioBuf
    stop.throwIfAborted();
    if(!i){
     record.start(1000);
-    if(music)play(music,lines.some(Boolean)?0.2:0.9,true);
+    if(music)play(music,lines.some(Boolean)||dialogue.some(group=>group.length)?0.2:0.9,true);
    }
    const start=ctx.currentTime;
+   for(const cue of dialogue[i])play(cue.buffer,0.8,false,cue.delay);
    if(lines[i])play(lines[i]!,0.8);
    await new Promise<void>((resolve,reject)=>{
     let frame=0;

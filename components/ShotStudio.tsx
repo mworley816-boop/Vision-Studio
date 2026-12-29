@@ -2,9 +2,11 @@
 import {storybookVoices} from '../lib/storybook-voices.mjs';
 import {useEffect,useRef,useState} from 'react';
 import type {ProductionSession} from '../lib/cloud/production-session.mjs';
-import {planShots,nextShot,type Shot} from '../lib/cloud/scene-queue.mjs';
+import {productionShots} from '../lib/cloud/movie-scenes.mjs';
+import {movieDraft} from "../lib/cloud/movie-draft";
+import {castDialogue,planShots,nextShot,type Shot} from '../lib/cloud/scene-queue.mjs';
 import {assembleShots,decodeTrack} from '../lib/cloud/assemble-shots';
-import {generateWan} from '../lib/cloud/local-wan.mjs';
+import {generateStill,generateWan} from '../lib/cloud/local-wan.mjs';
 import {speak,motionClip} from '../lib/cloud/device-media';
 
 function Player({file,name}:{file:Blob;name:string}){
@@ -20,7 +22,7 @@ function Player({file,name}:{file:Blob;name:string}){
   <a href={src} download={name+(audio?'.wav':file.type.includes('mp4')?'.mp4':'.webm')}>Download {name}</a></div>
 }
 
-export function ShotStudio({session}:{session?:ProductionSession}){
+export function ShotStudio({session,loadImage}:{session?:ProductionSession;loadImage?:(id:string)=>Promise<Blob>}){
  const [idea,setIdea]=useState(''),[kind,setKind]=useState(session?.kind??'episode');
  const [review,setReview]=useState(session?.mode!=='auto');
  const [shots,setShots]=useState<Shot[]>([]),[index,setIndex]=useState(0);
@@ -31,10 +33,37 @@ export function ShotStudio({session}:{session?:ProductionSession}){
  const [output,setOutput]=useState<Blob>();
  const pending=useRef<AbortController|null>(null);
  useEffect(()=>()=>pending.current?.abort(),[]);
+ const [identity,setIdentity]=useState('');
+ const [ready,setReady]=useState(false),[storage,setStorage]=useState('');
+ const key=session?JSON.stringify([session.projectId,session.productionId,session.projectRevision,session.productionRevision,session.maximumClipSeconds]):'standalone';
+ const warning='Browser storage unavailable. Download your files before leaving.';
+ useEffect(()=>{
+  let active=true;
+  movieDraft(key).then(d=>{
+   if(!active||!d)return;
+   setShots(d.shots);setKind(d.kind);setReview(d.review);setEngine(d.engine);
+   setIdentity(d.identity);setImage(d.image);setPhotos(d.photos);setMusic(d.music);setOutput(d.output);
+   setIndex(nextShot(d.shots,d.review).index);
+   setMessage('Restored on this device. Nothing runs until you press a button.');
+  }).catch(()=>{if(active)setStorage(warning)}).finally(()=>{if(active)setReady(true)});
+  return ()=>{active=false};
+ },[key]);
+ useEffect(()=>{
+  if(!ready||!shots.length)return;
+  let active=true;
+  setStorage('Saving…');
+  movieDraft(key,{shots,kind,review,engine,identity,image,photos,music,output})
+   .then(()=>{if(active)setStorage('Saved in this browser.')})
+   .catch(()=>{if(active)setStorage(warning)});
+  return ()=>{active=false};
+ },[key,ready,shots,kind,review,engine,identity,image,photos,music,output]);
  const shot=shots[index];
  function plan(){
   try{
-   setShots(planShots(kind,idea,session?.clips));
+   const planned=session?.movieScenes
+    ?productionShots(session.clips,session.movieScenes,(clip:ProductionSession['clips'][number])=>planShots(kind,'',[clip]))
+    :planShots(kind,idea,session?.clips);
+   setShots(castDialogue(planned,storybookVoices));
    setIndex(0);setMessage('');
   }catch(e){setMessage((e as Error).message)}
  }
@@ -68,7 +97,7 @@ export function ShotStudio({session}:{session?:ProductionSession}){
     const i=step.index,s=queue[i];
     if(step.action==='assemble'){
      setOutput(await assembleShots(ctx,queue,track,signal,setMessage));
-     setMessage('Ready. Download your movie before leaving.');
+     setMessage('Ready. Download your movie.');
      return;
     }
     setIndex(i);
@@ -76,6 +105,15 @@ export function ShotStudio({session}:{session?:ProductionSession}){
     const progress=(text:string)=>setMessage('Shot '+(i+1)+' of '+queue.length+' · '+text);
     progress('Preparing…');
     if(!s.prompt.trim())throw Error('Add a prompt for this shot.');
+    const cues=s.cues?.slice()??[];
+    for(const [j,cue] of cues.entries()){
+     if(cue.audio)continue;
+     const audio=await speak(cue.text,cue.voice,signal,progress,cue.speed);
+     if((await decodeTrack(ctx,audio)).duration>cue.seconds)
+      throw Error('Shorten the line by '+cue.speaker+' to fit '+cue.seconds+' seconds in the storyboard.');
+     cues[j]={...cue,audio};
+     save(i,{cues:cues.slice(),approved:false});
+    }
     if(s.line.trim()&&!s.audio){
      const audio=await speak(s.line,s.voice,signal,progress);
      if((await decodeTrack(ctx,audio)).duration>s.seconds)throw Error('Shorten the dialogue to fit '+s.seconds+' seconds.');
@@ -84,7 +122,19 @@ export function ShotStudio({session}:{session?:ProductionSession}){
     signal.throwIfAborted();
     if(!s.video||replace){
      if(engine==='image'&&!image)throw Error('Choose a starting image.');
-     const video=engine==='image'?await motionClip(photos[i]??image!,'',s.voice,s.seconds,signal,progress):
+     let still=s.still;
+     if(engine==='references'&&!still){
+      if(!s.referenceAssetId||!loadImage)throw Error('Save an image reference for each scene first.');
+      still=queue.find(other=>other.referenceAssetId===s.referenceAssetId&&other.still)?.still
+       ??await loadImage(s.referenceAssetId);
+      save(i,{still});
+     }
+     if(engine==='still'&&(!still||replace)){
+      still=await generateStill(s.prompt,[s.look,identity].filter(Boolean).join(". ").slice(0,500),signal,progress);
+      save(i,{still,video:undefined,approved:false});
+     }
+     const video=engine==='still'||engine==='references'?await motionClip(still!,'',s.voice,s.seconds,signal,progress):
+      engine==='image'?await motionClip(photos[i]??image!,'',s.voice,s.seconds,signal,progress):
       await generateWan(s.prompt,s.seconds,signal,progress);
      save(i,{video,approved:false});
      replace=false;
@@ -102,19 +152,24 @@ export function ShotStudio({session}:{session?:ProductionSession}){
  const canApprove=step?.action==='review'&&step.index===index;
  return <section className="deviceStudio">
   <div className="deviceHeading"><h2>Make a movie</h2><span>$0 provider fee</span></div>
-  <fieldset disabled={busy}>
+  <fieldset disabled={busy||!ready}>
    {!shots.length?<><label>Project<select disabled={!!session} value={kind} onChange={e=>setKind(e.target.value as typeof kind)}>
     <option value="episode">Episode · up to 7 min</option><option value="music">Music video · up to 3 min</option>
    </select></label>
    {session?<p>{session.title} · {session.totalSeconds}s · Using saved scene descriptions</p>:
     <label>One idea or one shot per line<textarea rows={4} value={idea} onChange={e=>setIdea(e.target.value)}
      placeholder="A pilot opens the hatch | We made it!"/>
-     <small>One idea creates four shots. Add | before spoken words.</small></label>}
+     <small>One idea creates four shots. Add | before spoken words. Use | Pip: Hello! to cast a storybook voice automatically.</small></label>}
    <label>Video source<select value={engine} onChange={e=>setEngine(e.target.value)}>
+    {session?.movieScenes&&loadImage&&session.clips.every(c=>c.referenceAssetId)&&<option value="references">Animate saved scene references</option>}
+    <option value="still">AI illustrations + motion · Local SDXL</option>
     <option value="wan">New footage · Local Wan GPU</option>
     <option value="image">Camera motion · One photo</option>
    </select></label>
-   {engine==='wan'?<p>Runs on this computer. See Text to video below for ComfyUI setup.</p>:
+   {engine==='references'?<p>Each scene uses its saved reference image. Copies stay in this browser.</p>:engine==='still'?<label>Recurring characters and art style
+    <textarea value={identity} maxLength={500} onChange={e=>setIdentity(e.target.value)} placeholder="Pip, a brown rabbit in a green scarf, watercolor"/>
+    <small>Repeated with a fixed seed in every shot. Check likeness before approval. Requires sd_xl_base_1.0.safetensors in local ComfyUI checkpoints and the browser depth model.</small>
+   </label>:engine==='wan'?<p>Runs on this computer. See Text to video below for ComfyUI setup.</p>:
     <label>Starting image<input type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>setImage(e.target.files?.[0])}/>
     <small>Change individual photos after planning. Prompts are planning notes only.</small></label>}
    <label>Workflow<select disabled={!!session} value={review?'approval':'auto'} onChange={e=>setReview(e.target.value==='approval')}>
@@ -129,13 +184,18 @@ export function ShotStudio({session}:{session?:ProductionSession}){
      {shots.map((s,i)=><option key={i} value={i}>{i+1} · {s.approved?'Approved':s.video?'Rendered':'Draft'} · {s.prompt.slice(0,40)}</option>)}
     </select></label>
    <label>Shot {index+1} · {shot.seconds}s<textarea rows={3} maxLength={1000} value={shot.prompt}
-    onChange={e=>edit({prompt:e.target.value,video:undefined})}/></label>
+    onChange={e=>edit({prompt:e.target.value,still:undefined,video:undefined})}/></label>
    {engine==='image'&&<label>Photo · {photos[index]?.name??image?.name}
     <input key={index} type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>{
      const photo=e.target.files?.[0];
      if(photo){setPhotos({...photos,[index]:photo});edit({video:undefined})}
     }}/></label>}
-   <label>Dialogue (optional)<input maxLength={400} value={shot.line} onChange={e=>edit({line:e.target.value,audio:undefined})}/></label>
+   {shot.look&&<p>Visual Bible · {shot.look}</p>}
+   {shot.cues?.map((cue,i)=><div key={i}>
+    <p>+{cue.offset}s · {cue.speaker} ({cue.voice}) · {cue.text}</p>
+    {cue.audio&&<Player file={cue.audio} name={'line-'+(index+1)+'-'+(i+1)}/>}
+   </div>)}
+   {!shot.cues?.length&&<label>Dialogue (optional)<input maxLength={400} value={shot.line} onChange={e=>edit({line:e.target.value,audio:undefined})}/></label>}
    {shot.line.trim()&&<label>Voice<select value={shot.voice} onChange={e=>edit({voice:e.target.value,audio:undefined})}>
     <option value="af_heart">Heart</option><option value="am_michael">Michael</option>
     <option value="bf_emma">Emma</option><option value="bm_george">George</option>{storybookVoices.map(v=><option key={v.voiceId} value={v.voiceId}>Free · {v.label}</option>)}
@@ -148,13 +208,16 @@ export function ShotStudio({session}:{session?:ProductionSession}){
    {shot.video&&<button type="button" className="smallAction" onClick={()=>void run(false,true)}>Regenerate shot {index+1}</button>}
    <button type="button" className="smallAction" onClick={()=>{
     if(shots.some(s=>s.video)&&!confirm('Discard these local clips and edits?'))return;
-    setShots([]);setOutput(undefined);setMessage('');setMusic(undefined);setImage(undefined);setPhotos({});
+    setStorage('');
+    void movieDraft(key,null).catch(()=>setStorage('Could not delete the saved draft.'));
+    setIdentity('');setShots([]);setOutput(undefined);setMessage('');setMusic(undefined);setImage(undefined);setPhotos({});
    }}>Start over</button>
    </>}
   </fieldset>
   {busy&&<button type="button" className="smallAction" onClick={()=>pending.current?.abort()}>Stop</button>}
   <p role="status">{message}</p>
   {output&&<Player file={output} name="vision-movie"/>}
-  <small>Keep this page open. Edits, approvals and files stay in this tab. Stopping leaves queued ComfyUI jobs running.</small>
+  <p>{storage}</p>
+  <small>Keep this page open during rendering. This browser keeps a draft including media until Start over or browser data removal. Use a private device. Stopping leaves queued ComfyUI jobs running.</small>
  </section>
 }
