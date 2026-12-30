@@ -1,14 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {rehearseRunway} from '../lib/cloud/runway-rehearsal.mjs';
-async function simulate(credits,override={}){
+async function simulate(credits,override={},status=200){
  const calls=[];
  const r=await rehearseRunway({secret:'test_only_000000000',prompt:'Sunrise',image:{bytes:new Uint8Array([1]),mediaType:'image/png'},fetchImpl:async(url,options)=>{
   const body=JSON.parse(options.body||'{}');
   calls.push({url,body});
   if(options.method==='GET')return Response.json({data:[]});
   if(url.endsWith('/routers'))return Response.json(body);
-  return Response.json({dryRun:true,routing:{configId:body.configId,model:'grok_imagine_1_5_lite',resolvedSettings:{priceCeiling:25},estimatedCost:{credits}},...override});
+  return Response.json({dryRun:true,routing:{configId:body.configId,model:'grok_imagine_1_5_lite',resolvedSettings:{priceCeiling:25},estimatedCost:{credits}},...override},{status});
  }});
  assert.equal(calls.length,3);
  assert.equal(calls[1].body.settings.maxCreditsPerGeneration.video,25);
@@ -33,4 +33,7 @@ test('redirects stop before any private image transfer',async()=>{
  }});
  assert.equal(count,1);
  assert.equal(r.status,'router_lookup_302');
+});
+test('router rejection identifies the filter without leaking input',async()=>{
+ assert.equal(await simulate(0,{code:'no_eligible_model',pipeline:[{filter:'price',models:[]}]},400),'excluded_by_price');
 });
