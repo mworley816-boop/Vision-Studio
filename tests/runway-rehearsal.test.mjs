@@ -24,3 +24,13 @@ test('only dry runs within the 25 credit router filter are recognized',async()=>
  assert.equal(await simulate(16,{id:'unexpected'}),'decision_mismatch');
  assert.equal(await simulate(16,{dryRun:false}),'decision_mismatch');
 });
+test('redirects stop before any private image transfer',async()=>{
+ let count=0;
+ const r=await rehearseRunway({secret:'test_only_000000000',prompt:'Sunrise',image:{bytes:new Uint8Array([1]),mediaType:'image/png'},fetchImpl:async(url,options)=>{
+  count++;
+  assert.equal(options.redirect,'manual');
+  return Response.redirect('https://example.org');
+ }});
+ assert.equal(count,1);
+ assert.equal(r.status,'router_lookup_302');
+});
