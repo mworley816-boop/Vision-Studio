@@ -57,3 +57,18 @@ test('review patch is service-only, locks snapshots, rechecks budget and persist
  assert.match(sql,/v_prior is distinct from p_approval/);
  assert.match(sql,/studio_internal\.reserve_job\(v_production,v_key,'runway',v_max\)/);
 });
+test('only approval mode can reserve the verified clip alongside a draft',async()=>{
+ const scenes=[...storyboard.scenes,{...scene,id:'draft-b',approved:false}];
+ const clipBinding=(await buildRunwayClipJobPlan({projectId,productionId,revision:6,maximumClipSeconds:10,scenes})).clips[1].idempotencyKey;
+ for(const mode of ['approval','auto']){
+  const f=await fixture({productionPatch:{mode,storyboard:{scenes}},requestPatch:{clipBinding},quotePatch:{clipBinding}});
+  if(mode==='approval'){
+   assert.equal((await reserveApprovedRunwayClip(f.options)).status,'reserved_only');
+   assert.equal(f.calls.length,1);
+   assert.equal(f.calls[0].args.p_approval.sceneId,scene.id);
+  }else{
+   await assert.rejects(reserveApprovedRunwayClip(f.options));
+   assert.equal(f.calls.length,0);
+  }
+ }
+});

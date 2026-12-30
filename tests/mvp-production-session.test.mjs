@@ -119,3 +119,15 @@ test('console reports missing, fractional and over-limit scenes without exposing
  const {client,input}=fixture({projectPatch:{owner_id:id(7)},productionPatch:{storyboard:{scenes:[]}}});
  await assert.rejects(loadConsolePreview(client,input),/Saved production unavailable/);
 });
+test('individual review leaves 83 scenes in draft and never authorizes automatic mode',async()=>{
+ const scenes=[{...storyboard.scenes[0],duration:5},...Array.from({length:83},(_,i)=>({...scene,id:'draft-'+i,duration:5,approved:false}))];
+ for(const mode of ['approval','auto']){
+  const {client,input}=fixture({projectPatch:{kind:'series'},productionPatch:{mode,kind:'episode',budget_cents:2000,storyboard:{scenes}}});
+  const session=await loadProductionSession(client,input);
+  assert.equal(session.paidSceneReady,false);
+  const review=i=>preparePaidClipReview(client,{...input,projectRevision:3,productionRevision:6,clipIndex:i,clipBinding:session.clips[i].clipBinding,resolution:'720p'});
+  if(mode==='approval')assert.equal((await review(0)).paymentAuthorized,false);
+  else await assert.rejects(review(0));
+  await assert.rejects(review(1));
+ }
+});
