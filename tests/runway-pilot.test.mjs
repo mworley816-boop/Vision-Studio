@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash,randomUUID} from 'node:crypto';
 import {submitPilot} from '../lib/cloud/runway-pilot.mjs';
-function fixture({movieScenes,index=0,cost=16,expired=false,lost=false,approved=true}={}){
+function fixture({episode=false,movieScenes,index=0,cost=16,expired=false,lost=false,approved=true}={}){
  const bytes=new Uint8Array([1,2,3]),image={bytes,mediaType:'image/png',sha256:createHash('sha256').update(bytes).digest('hex')};
  const clip={sceneId:'scene-1',reviewReady:approved,clipIndex:index,durationSeconds:5,description:'Sunrise'};
  const session={movieScenes,mode:'approval',kind:'episode',budgetCapCents:2000,maximumClipSeconds:5,clips:Array(index).fill(null).concat(clip)};
@@ -11,7 +11,7 @@ function fixture({movieScenes,index=0,cost=16,expired=false,lost=false,approved=
  const calls=[],receipts=[];
  let used=false,t=0;
  const client={async rpc(name,args){
-  if(name===(index===5?'studio_start_character_pilot':'studio_start_pilot')){
+  if(name===(episode?'studio_start_episode_shot':index===5?'studio_start_character_pilot':'studio_start_pilot')){
    if(used)return {error:true};
    used=true;if(expired)t=16000;
    return {data:randomUUID()};
@@ -27,7 +27,7 @@ function fixture({movieScenes,index=0,cost=16,expired=false,lost=false,approved=
   if(lost)throw Error();
   return Response.json({id:randomUUID(),dryRun:false,routing});
  };
- return {calls,receipts,run:()=>submitPilot({index,session,image,client,fetchImpl,secret:'test_credential_only',now:()=>t})};
+ return {calls,receipts,run:()=>submitPilot({episode,index,session,image,client,fetchImpl,secret:'test_credential_only',now:()=>t})};
 }
 test('one paid POST with identical rehearsed input even for simultaneous confirmations',async()=>{
  const f=fixture();assert.deepEqual((await Promise.all([f.run(),f.run()])).sort(),['gate_refused','submitted']);
@@ -59,4 +59,14 @@ test('lavender iris direction follows the character across scenes and reaches th
  const f=fixture({index:5,movieScenes:scenes});
  assert.equal(await f.run(),'submitted');
  for(const call of f.calls)assert.match(call.input.promptText,/lavender irises/);
+});
+test('episode shots exclude both pilots, reject out of range and dispatch scene two once',async()=>{
+ for(const index of [0,5,84,1.5]){
+  if(!Number.isInteger(index))continue;
+  assert.equal(await fixture({episode:true,index}).run(),'scene_unavailable');
+ }
+ const f=fixture({episode:true,index:1});
+ assert.equal((await f.run()).status,'submitted');
+ assert.equal(await f.run(),'gate_refused');
+ assert.equal(f.calls.filter(c=>!c.dryRun).length,1);
 });
