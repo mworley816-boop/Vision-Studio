@@ -2,16 +2,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash,randomUUID} from 'node:crypto';
 import {submitPilot} from '../lib/cloud/runway-pilot.mjs';
-function fixture({cost=16,expired=false,lost=false,approved=true}={}){
+function fixture({index=0,cost=16,expired=false,lost=false,approved=true}={}){
  const bytes=new Uint8Array([1,2,3]),image={bytes,mediaType:'image/png',sha256:createHash('sha256').update(bytes).digest('hex')};
- const clip={sceneId:'scene-1',reviewReady:approved,clipIndex:0,durationSeconds:5,description:'Sunrise'};
- const session={mode:'approval',kind:'episode',budgetCapCents:2000,maximumClipSeconds:5,clips:[clip]};
+ const clip={sceneId:'scene-1',reviewReady:approved,clipIndex:index,durationSeconds:5,description:'Sunrise'};
+ const session={mode:'approval',kind:'episode',budgetCapCents:2000,maximumClipSeconds:5,clips:Array(index).fill(null).concat(clip)};
  const router={slug:'vision-grok-lite-25',settings:{models:{mode:'allowlist_only',ids:['grok_imagine_1_5_lite']},maxCreditsPerGeneration:{video:25}}};
  const routing={model:router.settings.models.ids[0],configId:router.slug,resolvedSettings:{priceCeiling:25},estimatedCost:{credits:cost}};
  const calls=[],receipts=[];
  let used=false,t=0;
  const client={async rpc(name,args){
-  if(name==='studio_start_pilot'){
+  if(name===(index===5?'studio_start_character_pilot':'studio_start_pilot')){
    if(used)return {error:true};
    used=true;if(expired)t=16000;
    return {data:randomUUID()};
@@ -27,7 +27,7 @@ function fixture({cost=16,expired=false,lost=false,approved=true}={}){
   if(lost)throw Error();
   return Response.json({id:randomUUID(),dryRun:false,routing});
  };
- return {calls,receipts,run:()=>submitPilot({session,image,client,fetchImpl,secret:'test_credential_only',now:()=>t})};
+ return {calls,receipts,run:()=>submitPilot({index,session,image,client,fetchImpl,secret:'test_credential_only',now:()=>t})};
 }
 test('one paid POST with identical rehearsed input even for simultaneous confirmations',async()=>{
  const f=fixture();assert.deepEqual((await Promise.all([f.run(),f.run()])).sort(),['gate_refused','submitted']);
@@ -43,4 +43,11 @@ test('unapproved scene, changed price, and slow authorization block payment',asy
  for(const opts of [{approved:false},{cost:17},{cost:26},{expired:true}]){
   const f=fixture(opts);await f.run();assert.ok(f.calls.every(x=>x.dryRun));
  }
+});
+test('scene six uses its own gate once and cannot select adjacent shots',async()=>{
+ const f=fixture({index:5});
+ assert.equal(await f.run(),'submitted');
+ assert.equal(await f.run(),'gate_refused');
+ assert.equal(f.calls.filter(x=>!x.dryRun).length,1);
+ assert.equal(await fixture({index:4}).run(),'scene_unavailable');
 });
