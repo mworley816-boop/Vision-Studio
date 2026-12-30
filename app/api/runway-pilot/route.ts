@@ -14,10 +14,8 @@ export async function POST(request:Request){
   const jar=await cookies();
   const client=createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!,process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,{cookies:{getAll:()=>jar.getAll(),setAll(){}}});
   const ownerId=await requireStudioOwner(client);
-  const {projectId,productionId,decision,shot}=await request.json();
-  const episode=decision==='episode_single_5s_720p_max_25';
-  if(episode&&(!Number.isInteger(shot)||shot<2||shot>84||shot===6))return reply({status:'invalid_shot'},400);
-  const index=episode?shot-1:decision==='submit_six_5s_720p_max_25'?5:0;
+  const {projectId,productionId,decision}=await request.json();
+  const index=decision==='submit_six_5s_720p_max_25'?5:0;
   if(!index&&decision!=='submit_one_5s_720p_max_25')return reply({status:'confirmation_required'},400);
   const session=await loadConsolePreview(client,{projectId,productionId,maximumClipSeconds:5});
   const clip=session.clips[index];
@@ -25,7 +23,6 @@ export async function POST(request:Request){
   const image=await readBoundRunwayStartingImage(client,{ownerId,projectId,referenceAssetId:clip.referenceAssetId});
   const {env}=await getCloudflareContext({async:true});
   const secret=(env as Record<string,unknown>).RUNWAYML_API_SECRET;
-  const result=await submitPilot({client,secret,image,session,index,episode});
-  return reply(typeof result==='string'?{status:result}:result);
+  return reply({status:await submitPilot({client,secret,image,session,index})});
  }catch{return reply({status:'owner_or_image_unavailable'},400)}
 }
