@@ -44,3 +44,33 @@ test('worker SQL gates bound jobs, current snapshot, one submission and private 
  const sql=readFileSync(new URL('../supabase/phase151-bound-runway-worker.sql',import.meta.url),'utf8');
  assert.match(sql,/for update of j skip locked/);assert.match(sql,/idempotency_key not like 'vision-clip-v1:%'/);assert.match(sql,/v_record\.approval is distinct from p_approval/);assert.match(sql,/v_record\.storyboard_digest/);assert.match(sql,/submission_started_at is null and provider_request_id is null/);assert.match(sql,/v_used>v_cap/);assert.match(sql,/revoke all on function.*from public,anon,authenticated/);
 });
+test('an expired lease or quote after the atomic gate never reaches Runway',async()=>{
+ for(const approvalPatch of [{},{expiresAt:new Date(nowMs+1000).toISOString()}]){
+  const f=fixture({approvalPatch});
+  f.options.now=()=>f.events.some(e=>e.name==='begin_bound_runway_submission')
+   ?nowMs+(approvalPatch.expiresAt?1000:120000):nowMs;
+  const result=await runBoundRunwayWorkerOnce(f.options);
+  assert.equal(result.status,'reconciliation_required');
+  assert.equal(result.providerCalled,false);
+  assert.equal(f.requests.length,0);
+  assert.equal(result.quarantineConfirmed,true);
+ }
+});
+test('concurrent deliveries and restart after a lost receipt consume one submission',async()=>{
+ const f=fixture({submitError:true});
+ const original=f.options.db.callInternal;
+ let consumed=false;
+ f.options.db.callInternal=async(name,args)=>{
+  if(name==='begin_bound_runway_submission'){
+   if(consumed)return {data:false};
+   consumed=true;
+  }
+  return original(name,args);
+ };
+ const run=()=>runBoundRunwayWorkerOnce(f.options);
+ const results=await Promise.all([run(),run()]);
+ results.push(await run());
+ assert.equal(f.requests.length,1);
+ assert.equal(results.filter(r=>r.providerCalled).length,1);
+ assert.ok(results.every(r=>r.status==='reconciliation_required'));
+});
