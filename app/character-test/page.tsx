@@ -11,15 +11,19 @@ export default function CharacterTest(){
   const productionId=new URLSearchParams(location.search).get('production');
   const c=browserClient();
   const {data:p}=await c.from('studio_productions').select('title,project_id,revision,storyboard').eq('id',productionId).single();
-  const projectId=p!.project_id,s=p!.storyboard.scenes[5];
+  const pair=new URLSearchParams(location.search).get('pair')==='10';
+  const projectId=p!.project_id,s=p!.storyboard.scenes[pair?9:5];
   const {data:v}=await c.from('studio_projects').select('visual_bible').eq('id',projectId).single();
   const bible=v!.visual_bible;
   const snap=sceneReferenceSnapshot(s,bible);
   const url=async(id:string)=>{const {data:a}=await c.from('studio_assets').select('id,storage_path,media_type,created_at').eq('id',id).eq('project_id',projectId).single();return getPrivateAssetUrl(c,a!)};
-  const images=await Promise.all([snap.characters[0].referenceAssetId,snap.locationReferenceAssetId,s.referenceAssetId].map(url));
+  const cast=snap.characters.map((actor:any)=>bible.characters.find((c:any)=>c.id===actor.id)).filter(Boolean);
+  const labels=pair?[...cast.map((c:any)=>c.name),'Location']:['Character','Location','Starting frame'];
+  const refs=pair?[...cast.map((c:any)=>c.referenceAssetId),snap.locationReferenceAssetId]:[snap.characters[0].referenceAssetId,snap.locationReferenceAssetId,s.referenceAssetId];
+  const images=await Promise.all(refs.map(url));
   const review=new URLSearchParams(location.search).get('review');
   const video=review?await url(review):null;
-  set({productionId,projectId,p,bible,s,images,video,rule:eyeContinuity(snap.characters.map((actor:any)=>bible.characters.find((c:any)=>c.id===actor.id)).filter(Boolean))});say('');
+  set({pair,labels,productionId,projectId,p,bible,s,images,video,rule:eyeContinuity(snap.characters.map((actor:any)=>bible.characters.find((c:any)=>c.id===actor.id)).filter(Boolean))});say('');
  }load().catch(()=>say('Open a saved episode with character and location references.'))},[]);
  async function save(file?:File){
   if(!file||busy)return;
@@ -48,13 +52,13 @@ export default function CharacterTest(){
   lock(true);say('Checking the one-time permit…');
   try{const r=await fetch('/api/runway-pilot',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({projectId:data.projectId,productionId:data.productionId,decision:'submit_six_5s_720p_max_25'})});say((await r.json()).status)}catch{say('Check history. Do not retry.')}
  }
- return <main className="monitorShell"><h1>Scene 6 · Character test</h1>{data&&<>
- <h2>{data.p.title}</h2><p>{data.s.description}</p>
+ return <main className="monitorShell"><h1>{data?.pair?'Scenes 10–11 · Dialogue review':'Scene 6 · Character test'}</h1>{data&&<>
+ <h2>{data.p.title}</h2><p>{data.s.description}</p>{data.pair&&<p>{data.p.storyboard.scenes[10].description}</p>}
  {data.rule&&<p><strong>Continuity check</strong> · {data.rule}</p>}
  {data.video&&<video controls playsInline style={{width:'100%',maxWidth:840}} src={data.video}/>}
  <p><label>Save a private review copy <input type="file" accept="video/mp4" disabled={busy} onChange={e=>reviewCopy(e.target.files?.[0])}/></label></p>
- <div style={{display:'flex'}}>{data.images.map((src:string,i:number)=><figure key={i} style={{width:'32%',margin:4}}><img style={{width:'100%',maxHeight:320,objectFit:'contain'}} src={src} alt={['Character','Location','Starting frame'][i]}/><figcaption>{['Character','Location','Starting frame'][i]}</figcaption></figure>)}</div>
- <label>Upload and approve a new starting frame <input type="file" accept="image/png,image/jpeg,image/webp" disabled={busy} onChange={e=>save(e.target.files?.[0])}/></label>
- <p><button className="smallAction" disabled={busy||!data.s.approved} onClick={send}>Generate scene 6 once · 16 credits estimated</button></p></>}
- <p role="status">{msg}</p>{data&&<RunwayJobMonitor productionId={data.productionId}/>}</main>
+ <div style={{display:'flex'}}>{data.images.map((src:string,i:number)=><figure key={i} style={{width:'32%',margin:4}}><img style={{width:'100%',maxHeight:320,objectFit:'contain'}} src={src} alt={data.labels[i]}/><figcaption>{data.labels[i]}</figcaption></figure>)}</div>
+ {!data.pair&&<><label>Upload and approve a new starting frame <input type="file" accept="image/png,image/jpeg,image/webp" disabled={busy} onChange={e=>save(e.target.files?.[0])}/></label>
+ <p><button className="smallAction" disabled={busy||!data.s.approved} onClick={send}>Generate scene 6 once · 16 credits estimated</button></p></>}</>}
+ <p role="status">{msg}</p>{data&&!data.pair&&<RunwayJobMonitor productionId={data.productionId}/>}</main>
 }
