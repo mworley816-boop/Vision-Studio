@@ -1,4 +1,5 @@
 'use client';
+import {storyClips} from '../lib/cloud/series-opening.mjs';
 import {DeviceStudio} from './DeviceStudio';
 import {previewGrokLiteBudget} from '../lib/cloud/grok-lite-budget.mjs';
 import {reviewProduction,type ReviewedClip} from '../lib/cloud/review-production';
@@ -20,8 +21,8 @@ const guidance={
 };
 function Ledger({session}:{session:ProductionSession & {progress:ProductionProgress}}){
  const p=session.progress;
- const scenes=session.clips.filter(c=>p.clips[c.clipIndex]==='unreserved')
-  .map(c=>({duration:c.durationSeconds}));
+ const scenes=storyClips(session).filter((c:ProductionSession["clips"][number])=>p.clips[c.clipIndex]==='unreserved')
+  .map((c:ProductionSession["clips"][number])=>({duration:c.durationSeconds}));
  const usd=(c:number)=>'$'+(c/100).toFixed(2);
  return <section><h3>Production budget</h3>
   <p>{usd(p.spent)} spent · {usd(p.held)} reserved · {usd(p.remaining)} remaining across all revisions</p>

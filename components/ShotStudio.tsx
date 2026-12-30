@@ -1,4 +1,5 @@
 'use client';
+import {ShotExchange} from './ShotExchange';
 import {storybookVoices} from '../lib/storybook-voices.mjs';
 import {useEffect,useRef,useState} from 'react';
 import type {ProductionSession} from '../lib/cloud/production-session.mjs';
@@ -32,6 +33,7 @@ export function ShotStudio({session,loadImage}:{session?:ProductionSession;loadI
  const [music,setMusic]=useState<File>(),[image,setImage]=useState<File>();
  const [photos,setPhotos]=useState<Record<number,File>>({});
  const [engine,setEngine]=useState('wan');
+ const [checking,setChecking]=useState(false);
  const [busy,setBusy]=useState(false),[message,setMessage]=useState('');
  const [output,setOutput]=useState<Blob>();
  const pending=useRef<AbortController|null>(null);
@@ -169,7 +171,7 @@ export function ShotStudio({session,loadImage}:{session?:ProductionSession;loadI
  return <section className="deviceStudio">
   <div className="deviceHeading"><h2>Make a movie</h2><span>$0 provider fee</span></div>
   {session?.opening&&<p>Series opening included before the story · {session.opening.skipScene?'Replaces scene 1':'All story scenes retained'}. Soundtrack starts after the opening.</p>}
-  <fieldset disabled={busy||!ready}>
+  <fieldset disabled={busy||checking||!ready}>
    {!shots.length?<><label>Project<select disabled={!!session} value={kind} onChange={e=>setKind(e.target.value as typeof kind)}>
     <option value="episode">Episode · up to 7 min</option><option value="music">Music video · up to 3 min</option>
    </select></label>
@@ -208,6 +210,7 @@ export function ShotStudio({session,loadImage}:{session?:ProductionSession;loadI
      if(photo){setPhotos({...photos,[index]:photo});edit({video:undefined})}
     }}/></label>}
    {shot.look&&<p>Visual Bible · {shot.look}</p>}
+   {loadImage&&shot.referenceAssetId&&<ShotExchange onBusy={setChecking} key={index+shot.prompt} shot={shot} loadImage={loadImage} onImport={video=>edit({video})}/>}
    {shot.cues?.map((cue,i)=><div key={i}>
     <p>+{cue.offset}s · {cue.speaker} ({cue.voice}) · {cue.text}</p>
     {cue.audio&&<Player file={cue.audio} name={'line-'+(index+1)+'-'+(i+1)}/>}
