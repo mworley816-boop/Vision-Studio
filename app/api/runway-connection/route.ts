@@ -24,6 +24,6 @@ export async function POST(request:Request){
   runtimeSecret=(context.env as Record<string,unknown>).RUNWAYML_API_SECRET;
  }catch{/* Local Next.js and non-Cloudflare builds may not have a Worker context. */}
  const secret=typeof runtimeSecret==='string'?runtimeSecret:process.env.RUNWAYML_API_SECRET;
- const result=await probeRunwayConnection({env:{RUNWAYML_API_SECRET:secret}});
+ const result=await probeRunwayConnection({checkModel:true,env:{RUNWAYML_API_SECRET:secret}});
  return NextResponse.json(result,{headers});
 }

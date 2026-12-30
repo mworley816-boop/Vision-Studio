@@ -124,6 +124,13 @@ export function GenerationPreflight({projectId,productionId}:{projectId:string;p
    if(result.generationEnabled!==false||result.providerCalled!==false||result.jobCreated!==false||result.paymentAuthorized!==false)throw new Error('Unexpected connection safety response');
    const statuses:{[key:string]:string}={not_configured:'Runway API secret is not configured on the server.',connected_read_only:'Runway credentials accepted. Pricing and generation remain blocked.',authentication_rejected:'Runway rejected the API credentials.',unverified:'Runway returned an unexpected response.',unavailable:'Runway connection unavailable.',timed_out:'Runway connection timed out after 10 seconds.',network_unavailable:'Runway network request failed before an HTTP response.',dns_failed:'Runway DNS lookup failed before connecting.',tls_failed:'Runway TLS certificate negotiation failed.',connection_failed:'Runway TCP connection failed or timed out.',request_rejected:'Runway rejected the read-only request (HTTP 400).',endpoint_not_found:'Runway organization endpoint not found (HTTP 404).',unexpected_redirect:'Runway endpoint returned an unexpected redirect; no redirect was followed.',rate_limited:'Runway rate limit reached (HTTP 429).',provider_error:'Runway service returned an HTTP 5xx error.'};
    const safeStatus=typeof result.status==='string'&&/^[a-z_]{1,48}$/.test(result.status)?result.status:'missing_status';
+   if(safeStatus==='connected_read_only'){
+    const access=result.modelAccess==='available'?'Grok Lite image-to-video available':result.modelAccess==='gated'?'Grok Lite access restricted':'Grok Lite access unverified';
+    const balance=result.creditCheck==='covers_estimate'?'Balance covers the 16-credit estimate':result.creditCheck==='below_estimate'?'Balance below the 16-credit estimate':'Balance unverified';
+    const pricing=result.pricing==='advertised_per_second'?'Per-second pricing listed':'Catalog rate unverified';
+    setRunwayConnectionMessage('Runway connected for read-only checks. '+access+'. '+pricing+'. '+balance+' for 5 seconds at 720p. Submission blocked until maximum charge and duplicate protection are verified.');
+    return;
+   }
    setRunwayConnectionMessage(statuses[safeStatus]||('Connection response not recognized (status: '+safeStatus+').'));
   }catch(e){setRunwayConnectionMessage(e instanceof Error?e.message:'Connection check unavailable');}
   finally{setRunwayConnectionLoading(false);}
