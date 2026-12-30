@@ -44,3 +44,25 @@ test('reject ambiguous or unrelated results and invalid account responses',async
  assert.equal((await check([entry],16,403)).modelAccess,'unknown');
  assert.equal((await check([entry],null)).status,'unverified');
 });
+test('catalog distinguishes absent models from permission and version errors',async()=>{
+ assert.equal((await check([])).catalogStatus,'not_listed');
+ assert.equal((await check([],16,403)).catalogStatus,'http_403');
+ assert.equal((await check([],16,404)).catalogStatus,'http_404');
+});
+test('exact ungrouped admission is recognized without assuming a rate',async()=>{
+ const result=await probeRunwayConnection({env,checkModel:true,fetchImpl:async url=>
+  Response.json(url.endsWith('/organization')?{creditBalance:25}:{schemaVersion:1,models:[],ungroupedEntries:[{...entry,price:null}]})});
+ assert.equal(result.modelAccess,'available');
+ assert.equal(result.pricing,'unknown');
+ assert.equal(result.paymentAuthorized,false);
+});
+test('router probe reports only availability and never creates a router',async()=>{
+ const calls=[];
+ const r=await probeRunwayConnection({env,checkModel:true,checkRouter:true,fetchImpl:async(url,opts)=>{
+  calls.push(opts.method);
+  return Response.json(url.endsWith('/organization')?{creditBalance:45}:url.endsWith('/routers')?{data:[{slug:'private-config'}]}:{schemaVersion:1,models:[]});
+ }});
+ assert.deepEqual(calls,['GET','GET','GET']);
+ assert.equal(r.routerStatus,'readable');
+ assert.ok(!JSON.stringify(r).includes('private-config'));
+});
