@@ -139,6 +139,18 @@ export function GenerationPreflight({projectId,productionId}:{projectId:string;p
   finally{setRunwayConnectionLoading(false);}
  }
 
+ async function rehearseFirst(){
+  setRunwayConnectionLoading(true);
+  try{
+   const r=await fetch('/api/runway-rehearsal',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({projectId,productionId})});
+   const d=await r.json();
+   setRunwayConnectionMessage(r.ok&&d.status==='preview_verified'&&d.paymentAuthorized===false?
+    'Runway dry run verified · '+d.credits+' credits estimated · 25-credit router ceiling · No video submitted.':
+    'Runway rehearsal stopped · '+String(d.status).replaceAll('_',' '));
+  }catch{setRunwayConnectionMessage('Rehearsal unavailable.')}
+  finally{setRunwayConnectionLoading(false)}
+ }
+
  async function inspectEvidence(){
   setEvidenceMessage('');setEvidenceLoading(true);
   try{
@@ -325,7 +337,7 @@ export function GenerationPreflight({projectId,productionId}:{projectId:string;p
   finally{setSavingReview(false)}
  }
  return <section className="cloud-media" aria-label="Server production readiness" style={{marginTop:16}}>
-  <details style={{marginTop:12,padding:12,border:'1px solid #856b87',borderRadius:10}}><summary style={{cursor:'pointer',fontWeight:600}}>Runway API connection · No charge</summary><p className="muted">Checks the server-configured Runway credentials using an authenticated read-only request. Only enrolled studio owners can run this. Never paste your API key into this page.</p><button type="button" className="smallAction" disabled={runwayConnectionLoading} onClick={inspectRunwayConnection}>{runwayConnectionLoading?'Checking…':'Check Runway connection · No charge'}</button>{runwayConnectionMessage&&<p role="status">{runwayConnectionMessage}</p>}<p className="muted">Connection success does not verify pricing or authorize video generation.</p></details>
+  <details style={{marginTop:12,padding:12,border:'1px solid #856b87',borderRadius:10}}><summary style={{cursor:'pointer',fontWeight:600}}>Runway API connection · No charge</summary><p className="muted">Checks the server-configured Runway credentials using an authenticated read-only request. Only enrolled studio owners can run this. Never paste your API key into this page.</p><button type="button" className="smallAction" disabled={runwayConnectionLoading} onClick={inspectRunwayConnection}>{runwayConnectionLoading?'Checking…':'Check Runway connection · No charge'}</button>{runwayConnectionMessage&&<p role="status">{runwayConnectionMessage}</p>}<p className="muted">Connection success does not verify pricing or authorize video generation.</p><p>Creates a dedicated Grok Lite router if missing and sends the first saved episode frame and prompt to Runway for a free 5s 720p dry run. The router filters estimates above 25 credits.</p><button type="button" className="smallAction" disabled={runwayConnectionLoading} onClick={rehearseFirst}>Rehearse first shot · No charge</button></details>
   <h2>Check saved scenes</h2>
   <p className="muted">Verify the saved storyboard and visual references on the server. Save any changes before checking.</p>
   <button type="button" className="smallAction" disabled={loading} onClick={check}>{loading?'Checking saved production…':'Check production readiness'}</button>

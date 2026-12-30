@@ -1,0 +1,26 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {rehearseRunway} from '../lib/cloud/runway-rehearsal.mjs';
+async function simulate(credits,override={}){
+ const calls=[];
+ const r=await rehearseRunway({secret:'test_only_000000000',prompt:'Sunrise',image:{bytes:new Uint8Array([1]),mediaType:'image/png'},fetchImpl:async(url,options)=>{
+  const body=JSON.parse(options.body||'{}');
+  calls.push({url,body});
+  if(options.method==='GET')return Response.json({data:[]});
+  if(url.endsWith('/routers'))return Response.json(body);
+  return Response.json({dryRun:true,routing:{configId:body.configId,model:'grok_imagine_1_5_lite',resolvedSettings:{priceCeiling:25},estimatedCost:{credits}},...override});
+ }});
+ assert.equal(calls.length,3);
+ assert.equal(calls[1].body.settings.maxCreditsPerGeneration.video,25);
+ assert.equal(calls[2].body.dryRun,true);
+ assert.equal(calls[2].body.input.duration,5);
+ assert.equal(calls[2].body.input.resolution,'720p');
+ assert.equal(r.paymentAuthorized,false);
+ return r.status;
+}
+test('only dry runs within the 25 credit router filter are recognized',async()=>{
+ assert.equal(await simulate(16),'preview_verified');
+ assert.equal(await simulate(26),'price_outside_limit');
+ assert.equal(await simulate(16,{id:'unexpected'}),'decision_mismatch');
+ assert.equal(await simulate(16,{dryRun:false}),'decision_mismatch');
+});
