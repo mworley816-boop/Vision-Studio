@@ -2,10 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash,randomUUID} from 'node:crypto';
 import {submitPilot} from '../lib/cloud/runway-pilot.mjs';
-function fixture({index=0,cost=16,expired=false,lost=false,approved=true}={}){
+function fixture({movieScenes,index=0,cost=16,expired=false,lost=false,approved=true}={}){
  const bytes=new Uint8Array([1,2,3]),image={bytes,mediaType:'image/png',sha256:createHash('sha256').update(bytes).digest('hex')};
  const clip={sceneId:'scene-1',reviewReady:approved,clipIndex:index,durationSeconds:5,description:'Sunrise'};
- const session={mode:'approval',kind:'episode',budgetCapCents:2000,maximumClipSeconds:5,clips:Array(index).fill(null).concat(clip)};
+ const session={movieScenes,mode:'approval',kind:'episode',budgetCapCents:2000,maximumClipSeconds:5,clips:Array(index).fill(null).concat(clip)};
  const router={slug:'vision-grok-lite-25',settings:{models:{mode:'allowlist_only',ids:['grok_imagine_1_5_lite']},maxCreditsPerGeneration:{video:25}}};
  const routing={model:router.settings.models.ids[0],configId:router.slug,resolvedSettings:{priceCeiling:25},estimatedCost:{credits:cost}};
  const calls=[],receipts=[];
@@ -50,4 +50,13 @@ test('scene six uses its own gate once and cannot select adjacent shots',async()
  assert.equal(await f.run(),'gate_refused');
  assert.equal(f.calls.filter(x=>!x.dryRun).length,1);
  assert.equal(await fixture({index:4}).run(),'scene_unavailable');
+});
+import {movieScenes} from '../lib/cloud/movie-scenes.mjs';
+test('lavender iris direction follows the character across scenes and reaches the rehearsed and paid inputs',async()=>{
+ const scenes=movieScenes([{id:'scene-1',characterIds:['xy'],duration:5,description:'Wake up'},{id:'other',characterIds:[],duration:5,description:'Village'}],{characters:[{id:'xy',name:'Xy',description:'White bunny, lavender eyes.'}]});
+ assert.match(scenes[0].look,/Xy always.*lavender irises/);
+ assert.doesNotMatch(scenes[1].look,/lavender/);
+ const f=fixture({index:5,movieScenes:scenes});
+ assert.equal(await f.run(),'submitted');
+ for(const call of f.calls)assert.match(call.input.promptText,/lavender irises/);
 });
