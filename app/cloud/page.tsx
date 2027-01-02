@@ -168,6 +168,7 @@ export default function CloudWorkspace(){
     </>}
    </div>}</article>)}</div>}</div><BibleEditor value={bible} onChange={setBible} onSave={saveBible} assets={assets} onGetReferenceUrl={getReferencePreviewUrl}/>
   </div>
+  {view==='Voices'&&<a href="/elevenlabs" target="_blank" rel="noopener noreferrer">Check ElevenLabs voices ↗</a>}
   {view==='Voices'&&selected&&<VoiceLibrary key={selected} bible={bible} storyboard={storyboard} assets={assets} url={getReferencePreviewUrl} upload={async file=>{
     const client=browserClient();
     const data=await uploadPrivateAsset(client,{projectId:selected,file});
