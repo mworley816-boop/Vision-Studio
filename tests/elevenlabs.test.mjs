@@ -9,7 +9,7 @@ test('catalog reads only and filters private fields',async()=>{
  });
  assert.equal(call.url,'https://api.elevenlabs.io/v2/voices?page_size=30');
  assert.equal(call.opts.method,'GET');
- assert.equal(call.opts.redirect,'error');
+ assert.equal(call.opts.redirect,'manual');
  assert.equal(call.opts.headers['xi-api-key'],'testkey');
  assert.deepEqual(result,{voices:[{name:'Demo',id:'123'}],more:false});
 });
