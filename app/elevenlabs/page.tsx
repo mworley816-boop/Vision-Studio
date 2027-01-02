@@ -1,4 +1,5 @@
 'use client';
+import {VoiceTrials} from '../../components/VoiceTrials';
 import {VoiceDirections} from '../../components/VoiceDirections';
 import {useState} from 'react';
 
@@ -43,7 +44,7 @@ export default function VoiceCatalog(){
     <button className="smallAction" disabled={busy} onClick={check}>Check connection</button>
     <p role="status">{message}</p>
     {voices.length>0 && <>
-      <VoiceDirections/><h2>Existing voice catalog</h2>
+      <VoiceTrials/><VoiceDirections/><h2>Existing voice catalog</h2>
       <p>Compare existing samples. The lines below are for a future audition. Paid speech is off.</p>
       <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(320px,100%),1fr))',gap:16}}>
       {cast.map(([role,tone,line],i)=>{
