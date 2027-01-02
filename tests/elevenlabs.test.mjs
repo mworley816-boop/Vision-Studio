@@ -38,3 +38,18 @@ test('six-part dialogue binds the reserved body and never sends without approval
  await renderAudition({...opts,reserve:async body=>{approved=body;return true}});
  assert.equal(calls,1);
 });
+import {designRequest,designs} from '../lib/cloud/voice-design.mjs';
+test('twelve audition directions use matching scripts and leave adults alone',()=>{
+ assert.deepEqual(designs.map(d=>d.role),['Xy','Mimi','Tully','Lumi']);
+ const unique=new Set();
+ for(const d of designs){
+  for(let i=0;i<3;i++){
+   const body=designRequest(d.role,i);
+   assert.equal(body.text,d.text);
+   assert.ok(body.text.length>=100 && body.text.length<=1000);
+   unique.add(body.voice_description);
+  }
+ }
+ assert.equal(unique.size,12);
+ assert.throws(()=>designRequest('Mama',0));
+});

@@ -1,13 +1,14 @@
 'use client';
+import {VoiceDirections} from '../../components/VoiceDirections';
 import {useState} from 'react';
 
 const cast=[
- ['Xy','Curious and playful','Mama, look! My ears are still spinning!','Jessica'],
+ ['Xy','Curious and playful','Mama, look! My ears are still spinning!',''],
  ['Mama','Warm and reassuring','Ready for ballet, little dancer?','Sarah'],
- ['Mimi','Bright and spontaneous','Xy! Come see!','Bella'],
- ['Tully','Gentle and a little shy',"It's a surprise!",'Will'],
+ ['Mimi','Bright and spontaneous','Xy! Come see!',''],
+ ['Tully','Gentle and a little shy',"It's a surprise!",''],
  ['Ms. Twirlwind','Patient and encouraging','Tonight is our ballet showcase!','Alice'],
- ['Lumi','Soft and comforting','Even brave dancers feel it.','Lily']
+ ['Lumi','Soft and comforting','Even brave dancers feel it.','']
 ];
 const storageKey='blooming-burrow:episode-02:auditions';
 export default function VoiceCatalog(){
@@ -42,7 +43,7 @@ export default function VoiceCatalog(){
     <button className="smallAction" disabled={busy} onClick={check}>Check connection</button>
     <p role="status">{message}</p>
     {voices.length>0 && <>
-      <h2>Blooming Burrow · Episode 02</h2>
+      <VoiceDirections/><h2>Existing voice catalog</h2>
       <p>Compare existing samples. The lines below are for a future audition. Paid speech is off.</p>
       <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(320px,100%),1fr))',gap:16}}>
       {cast.map(([role,tone,line],i)=>{
