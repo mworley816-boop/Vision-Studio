@@ -3,11 +3,11 @@ import {useState} from 'react';
 
 const cast=[
  ['Xy','Curious and playful','Mama, look! My ears are still spinning!','Jessica'],
- ['Mama','Warm and reassuring','Ready for ballet, little dancer?','Matilda'],
- ['Mimi','Bright and spontaneous','Xy! Come see!','Laura'],
- ['Tully','Gentle and a little shy',"It's a surprise!",'Charlie'],
+ ['Mama','Warm and reassuring','Ready for ballet, little dancer?','Sarah'],
+ ['Mimi','Bright and spontaneous','Xy! Come see!','Bella'],
+ ['Tully','Gentle and a little shy',"It's a surprise!",'Will'],
  ['Ms. Twirlwind','Patient and encouraging','Tonight is our ballet showcase!','Alice'],
- ['Lumi','Soft and comforting','Even brave dancers feel it.','Sarah']
+ ['Lumi','Soft and comforting','Even brave dancers feel it.','Lily']
 ];
 const storageKey='blooming-burrow:episode-02:auditions';
 export default function VoiceCatalog(){
