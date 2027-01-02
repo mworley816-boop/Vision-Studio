@@ -1,4 +1,5 @@
 "use client";
+import {DialogueDirection} from '../../components/DialogueDirection';
 import {RunwayPilot} from '../../components/RunwayPilot';
 import {useEffect,useRef,useState} from 'react';
 import {previewGrokLiteBudget} from '../../lib/cloud/grok-lite-budget.mjs';
@@ -169,6 +170,7 @@ export default function CloudWorkspace(){
    </div>}</article>)}</div>}</div><BibleEditor value={bible} onChange={setBible} onSave={saveBible} assets={assets} onGetReferenceUrl={getReferencePreviewUrl}/>
   </div>
   {view==='Voices'&&<a href="/elevenlabs" target="_blank" rel="noopener noreferrer">Check ElevenLabs voices ↗</a>}
+  {view==='Voices'&&activeProduction&&<DialogueDirection key={activeProduction} board={storyboard} change={setStoryboard} save={()=>saveScenes(storyboard)}/>}
   {view==='Voices'&&selected&&<VoiceLibrary key={selected} bible={bible} storyboard={storyboard} assets={assets} url={getReferencePreviewUrl} upload={async file=>{
     const client=browserClient();
     const data=await uploadPrivateAsset(client,{projectId:selected,file});

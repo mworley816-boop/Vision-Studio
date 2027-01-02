@@ -17,3 +17,9 @@ test('saves project revision',async()=>{const {client,calls}=fake();assert.deepE
 test('detects concurrent project changes',async()=>{const {client}=fake({match:false});await assert.rejects(saveVisualBible(client,{projectId:project,visualBible:{},revision:1}),/changed elsewhere/)});
 test('saves storyboard with revision',async()=>{const {client,calls}=fake();await saveStoryboard(client,{projectId:project,productionId:production,storyboard:{scenes:[]},revision:0});assert.equal(calls[0].payload.revision,1)});
 test('rejects invalid revisions',async()=>{const {client}=fake();await assert.rejects(saveStoryboard(client,{projectId:project,productionId:production,storyboard:{scenes:[]},revision:-1}),/revision/)});
+test('full directed episode fits the storyboard guard without lifting bible or unbounded limits',()=>{
+ const scenes=Array.from({length:84},()=>({description:'dance',duration:5,dialogueCues:[{direction:{context:'a'.repeat(4600)}}]}));
+ assert.doesNotThrow(()=>validateDocument({scenes},'storyboard'));
+ assert.throws(()=>validateDocument({scenes},'bible'));
+ assert.throws(()=>validateDocument({scenes,extra:'a'.repeat(120000)},'storyboard'));
+});
