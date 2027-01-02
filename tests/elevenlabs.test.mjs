@@ -7,7 +7,7 @@ test('catalog reads only and filters private fields',async()=>{
   call={url,opts};
   return Response.json({voices:[{name:'Demo',voice_id:'123',private:'testkey'}]});
  });
- assert.equal(call.url,'https://api.elevenlabs.io/v2/voices?page_size=100');
+ assert.equal(call.url,'https://api.elevenlabs.io/v2/voices?page_size=30');
  assert.equal(call.opts.method,'GET');
  assert.equal(call.opts.redirect,'error');
  assert.equal(call.opts.headers['xi-api-key'],'testkey');
