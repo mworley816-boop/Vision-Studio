@@ -20,9 +20,9 @@ export async function POST(request:Request){
   const i=designs.findIndex(d=>d.role===role);
   if(i<0)return reply('Invalid character');
   const table=()=>client.from('bb02_voice_trials');
-  const prior=await table().select('previews').eq('role',role).maybeSingle();
+  const prior=await table().select('previews,selected_option').eq('role',role).maybeSingle();
   if(prior.error)return reply('Private storage unavailable');
-  if(prior.data)return reply(prior.data.previews?'Saved previews':'Already requested. Check history.',prior.data.previews||[]);
+  if(prior.data)return reply(prior.data.previews?'Saved previews':'Already requested. Check history.',(prior.data.previews||[]).map((clip:any,index:number)=>({...clip,selected:index+1===prior.data?.selected_option})));
   if(action!=='audition')return reply('No saved previews');
   const {env}=await getCloudflareContext({async:true});
   const secret=String((env as Record<string,unknown>).ELEVENLABS_API_KEY||'').trim();

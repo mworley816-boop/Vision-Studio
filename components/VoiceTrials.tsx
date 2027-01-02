@@ -3,7 +3,7 @@ import {useState} from 'react';
 import {designs} from '../lib/cloud/voice-design.mjs';
 function Trial({role}:{role:string}){
  const [message,set]=useState('');
- const [clips,show]=useState<{audio:string,id:string}[]>([]);
+ const [clips,show]=useState<{audio:string,id:string,selected?:boolean}[]>([]);
  const [busy,lock]=useState(false);
  async function run(action:string){
    lock(true);set('Checking…');
@@ -19,7 +19,7 @@ function Trial({role}:{role:string}){
  <p>{message}</p>
  {clips.map((clip,i)=>{
  const src='data:audio/mpeg;base64,'+clip.audio;
- return <div key={clip.id}><audio controls preload="metadata" src={src}/><a href={src} download={role+'-'+(i+1)+'.mp3'}>Download {role} {i+1}</a></div>;
+ return <div key={clip.id}>{clip.selected&&<strong>Selected for {role} · Option {i+1}</strong>}<audio aria-label={role+' option '+(i+1)} controls preload="metadata" src={src}/><a href={src} download={role+'-'+(i+1)+'.mp3'}>Download {role} {i+1}</a></div>;
  })}
  </section>
 }
