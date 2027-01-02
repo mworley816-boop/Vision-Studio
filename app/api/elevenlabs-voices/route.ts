@@ -3,7 +3,7 @@ import {getCloudflareContext} from '@opennextjs/cloudflare';
 import {cookies} from 'next/headers';
 import {createServerClient} from '@supabase/ssr';
 import {requireStudioOwner} from '../../../lib/cloud/owner-access.mjs';
-import {listStudioVoices} from '../../../lib/cloud/elevenlabs.mjs';
+import {listStudioVoices,auditionBalance} from '../../../lib/cloud/elevenlabs.mjs';
 export const dynamic='force-dynamic';
 const headers={'Cache-Control':'private, no-store'};
 export async function POST(request:Request){
@@ -22,5 +22,6 @@ export async function POST(request:Request){
    secret=(env as Record<string,unknown>).ELEVENLABS_API_KEY;
  } catch { /* Local development */ }
  const result=await listStudioVoices(secret ?? process.env.ELEVENLABS_API_KEY);
- return NextResponse.json(result,{headers,status:result.error?503:200});
+ const balance=result.error?null:await auditionBalance(secret ?? process.env.ELEVENLABS_API_KEY);
+ return NextResponse.json({...result,balance},{headers,status:result.error?503:200});
 }

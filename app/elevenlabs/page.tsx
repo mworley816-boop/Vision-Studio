@@ -31,7 +31,7 @@ export default function VoiceCatalog(){
         try { prior=JSON.parse(localStorage.getItem(storageKey)||'[]')||[]; } catch {}
         select(cast.map((row,i)=>result.voices.find((v:any)=>v.id===prior[i])?.id ||
           result.voices.find((v:any)=>v.name.split(' ')[0]===row[3])?.id || ''));
-        setMessage('Connected to ElevenLabs · '+result.voices.length+' voices shown'+(result.more?' (first page)':''));
+        setMessage('Connected to ElevenLabs · '+result.voices.length+' voices shown'+(result.more?' (first page)':'')+' · '+result.balance);
       }
     } catch {setMessage('Connection unavailable.');}
     finally {setBusy(false);}

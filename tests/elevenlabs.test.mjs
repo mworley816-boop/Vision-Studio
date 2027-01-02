@@ -53,3 +53,12 @@ test('twelve audition directions use matching scripts and leave adults alone',()
  assert.equal(unique.size,12);
  assert.throws(()=>designRequest('Mama',0));
 });
+import {auditionBalance} from '../lib/cloud/elevenlabs.mjs';
+test('read only balance ignores billing identifiers and fails closed',async()=>{
+ const check=await auditionBalance('fake',async(url,o)=>{
+  assert.equal(o.method,'GET');assert.equal(o.redirect,'manual');
+  return Response.json({character_limit:10000,character_count:120,can_extend_character_limit:false,invoice:'secret'});
+ });
+ assert.equal(check,'9880 included credits remaining · Limit cannot be extended');
+ assert.match(await auditionBalance('fake',async()=>new Response('',{status:403})),/denied/);
+});
