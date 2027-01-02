@@ -20,3 +20,21 @@ test('missing key, restricted access and network failure fail closed',async()=>{
  assert.match((await listStudioVoices('key',async()=>Response.json({detail:{status:'missing_permissions'}},{status:401}))).error,/Voices Read/);
  assert.doesNotMatch((await listStudioVoices('key',()=>{throw Error('private')})).error,/private/);
 });
+import {renderAudition} from '../lib/cloud/elevenlabs.mjs';
+test('only trusted audio previews are exposed',async()=>{
+ const url='https://storage.googleapis.com/eleven-public-prod/a.mp3';
+ const {voices}=await listStudioVoices('key',async()=>Response.json({voices:[url,'https://example.org/a.mp3'].map(preview_url=>({name:'A',voice_id:'123',preview_url}))}));
+ assert.equal(voices[0].preview,url);
+ assert.equal(voices[1].preview,undefined);
+});
+test('six-part dialogue binds the reserved body and never sends without approval',async()=>{
+ let calls=0,approved;
+ const opts={secret:'fake',inputs:Array.from({length:6},(_,i)=>({voice_id:String(i).repeat(20),text:'Hello!'})),send:async(url,req)=>{
+  calls++;assert.equal(req.body,approved);assert.equal(req.redirect,'manual');
+  return new Response('sample',{headers:{'content-type':'audio/mpeg'}});
+ }};
+ await assert.rejects(renderAudition({...opts,reserve:async()=>false}));
+ assert.equal(calls,0);
+ await renderAudition({...opts,reserve:async body=>{approved=body;return true}});
+ assert.equal(calls,1);
+});
